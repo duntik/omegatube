@@ -5,19 +5,29 @@ using OmegaTube.Util;
 
 namespace OmegaTube.Data
 {
-    // Small JSON files in the app data folder: first page of each home row (instant start-up) and the
-    // playback position of recently watched videos (resume + progress bars). Failures are non-fatal.
+    // Small JSON files in the app data folder: first page of each home row (instant start-up), the
+    // playback position of recently watched videos (resume + progress bars) and the recent searches.
+    // Failures are non-fatal.
     public static class LocalStore
     {
         private const int MaxPositions = 300;
+        private const int MaxSearches = 50;
 
         private static string dir;
         private static Dictionary<string, object> positions;
+        private static readonly List<string> searches = new List<string>();
 
         public static void Init(string dataDir)
         {
             dir = dataDir;
             positions = ReadJson("positions.json") as Dictionary<string, object> ?? new Dictionary<string, object>();
+            foreach (object s in ReadJson("searches.json") as List<object> ?? new List<object>())
+            {
+                if (s is string text && text.Length > 0 && searches.Count < MaxSearches)
+                {
+                    searches.Add(text);
+                }
+            }
         }
 
         // ---- feed cache ----
@@ -139,6 +149,46 @@ namespace OmegaTube.Data
                 WriteJson("positions.json", positions);
             }
         }
+
+        // ---- search history ----
+
+        // Newest first. Read-only for callers: changes go through the methods below, which save the file.
+        public static IReadOnlyList<string> Searches => searches;
+
+        // Moves a search already there (whatever its case) to the top instead of listing it twice.
+        public static void AddSearch(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+            Forget(text);
+            searches.Insert(0, text);
+            if (searches.Count > MaxSearches)
+            {
+                searches.RemoveAt(searches.Count - 1);
+            }
+            SaveSearches();
+        }
+
+        public static void RemoveSearch(string text)
+        {
+            Forget(text);
+            SaveSearches();
+        }
+
+        public static void ClearSearches()
+        {
+            searches.Clear();
+            SaveSearches();
+        }
+
+        private static void Forget(string text)
+        {
+            searches.RemoveAll(s => string.Equals(s, text, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void SaveSearches() => WriteJson("searches.json", new List<object>(searches));
 
         private static object ReadJson(string name)
         {

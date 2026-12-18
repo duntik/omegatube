@@ -133,6 +133,7 @@ namespace OmegaTube.Config
         public bool CheckUpdates = true;
         public bool HideWatched = false;  // recommendations, subscriptions and sections leave out the videos watched to the end
         public List<BlockedChannel> BlockedChannels = new List<BlockedChannel>();
+        public bool SearchHistory = true; // the search screen keeps the recent searches (Data.LocalStore)
         public bool SponsorBlockEnabled = true;
         public Dictionary<string, SkipMode> SkipModes = new Dictionary<string, SkipMode>();
 
@@ -280,6 +281,7 @@ namespace OmegaTube.Config
                     BlockedChannels.Add(channel);
                 }
             }
+            SearchHistory = Json.Bool(root, "searchHistory", SearchHistory);
             object sb = Json.Obj(root, "sponsorBlock");
             if (sb != null)
             {
@@ -349,6 +351,7 @@ namespace OmegaTube.Config
                 ["checkUpdates"] = CheckUpdates,
                 ["hideWatched"] = HideWatched,
                 ["blockedChannels"] = blocked,
+                ["searchHistory"] = SearchHistory,
                 ["homeRows"] = rows,
                 ["sponsorBlock"] = new Dictionary<string, object> { ["enabled"] = SponsorBlockEnabled, ["categories"] = cats },
                 ["player"] = new Dictionary<string, object>
