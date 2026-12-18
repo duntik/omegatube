@@ -258,8 +258,14 @@ namespace OmegaTube.Ui
                 {
                     return true;
                 }
-                // Another key while OK is still down: a letter was a tap, unless its variants are open or it is Back.
-                string letter = variants == null && key != "XF86Back" && key != "Escape" ? held : null;
+                if (key == "XF86Back" || key == "Escape")
+                {
+                    CloseVariants();   // Back only cancels the hold: it must not close a reply being typed
+                    Paint();
+                    return true;
+                }
+                // Another key while OK is still down: a letter was a tap, unless its variants are open.
+                string letter = variants == null ? held : null;
                 StopHolding();
                 if (letter != null)
                 {

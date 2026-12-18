@@ -13,7 +13,8 @@ namespace OmegaTube
         private readonly List<Screen> stack = new List<Screen>();
         private IModal dialog;   // open modal (question, "Save to..."): gets every key
         private Splash splash;          // launch screen: keys wait until it is gone
-        private uint pressedAt;         // time of the last key press, for KeyReleased
+        private uint pressedAt;         // time of the first press of the key held down, for KeyReleased
+        private string downKey;         // that key (a key that repeats while held sends more presses)
 
         public AppConfig Config { get; private set; }
         // The interface plugin that stopped the previous start (Omega was used instead), or null.
@@ -348,9 +349,14 @@ namespace OmegaTube
             {
                 NativeCore.Log("keyup " + e.Key.KeyPressedName + " held=" + (e.Key.Time - pressedAt) + " time=" + e.Key.Time);   // TV branch only
                 KeyReleased?.Invoke(e.Key.KeyPressedName, e.Key.Time - pressedAt);
+                downKey = null;
                 return;
             }
-            pressedAt = e.Key.Time;
+            if (e.Key.KeyPressedName != downKey)
+            {
+                downKey = e.Key.KeyPressedName;
+                pressedAt = e.Key.Time;
+            }
             if (e.Key.State != Key.StateType.Down || stack.Count == 0 || splash != null)
             {
                 return;
