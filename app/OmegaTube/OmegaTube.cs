@@ -10,11 +10,18 @@ namespace OmegaTube
 {
     public class App : NUIApplication
     {
+        private const uint HoldMs = 450;   // OK held this long is a hold (a tap lasts 60 to 120 ms)
+
         private readonly List<Screen> stack = new List<Screen>();
         private IModal dialog;   // open modal (question, "Save to..."): gets every key
         private Splash splash;          // launch screen: keys wait until it is gone
         private uint pressedAt;         // time of the first press of the key held down, for KeyReleased
         private string downKey;         // that key (a key that repeats while held sends more presses)
+        private Timer holdTimer;        // OK down on a video card, until its release or HoldMs (PressCard)
+        private Action holdTap, holdHeld;
+        private bool heldOk;            // the menu opened with OK still down: its repeats are not presses
+        private TextLabel toast;        // Toast: a line over whatever is on screen
+        private Timer toastTimer;
 
         public AppConfig Config { get; private set; }
         // The interface plugin that stopped the previous start (Omega was used instead), or null.
@@ -43,6 +50,7 @@ namespace OmegaTube
                 // Managed first: the UI language for the report screen if the core does not load.
                 Config = AppConfig.Load(DirectoryInfo.Data);
                 Ui.KeyLayouts.Config = Config;
+                FeedFilter.Config = Config;
                 Plugins.PluginStore.Init(DirectoryInfo.Data);
                 if (Plugins.PluginStore.LastStartFailed(out string failedPlugin) && failedPlugin == Config.UiStyle)
                 {
@@ -322,6 +330,67 @@ namespace OmegaTube
             ShowModal(new SaveToPlaylistDialog(this, video, toast));
         }
 
+        // OK on a video card: a tap plays it (play), held opens its menu (VideoMenu); playlists and mixes have no
+        // menu and play at once. The remote sends one press and one release however long OK is down, so the
+        // release decides (HandleKey), and the menu opens as soon as HoldMs has passed. changed: the menu changed
+        // the watched state or blocked the channel (the screen redraws its bars, a feed that leaves such videos out
+        // takes them out). channel: offer "Go to channel".
+        public void PressCard(VideoItem item, Action play, Action changed, bool channel = true)
+        {
+            if (item.IsList)
+            {
+                play();
+                return;
+            }
+            holdTap = play;
+            holdHeld = () => ShowModal(new VideoMenu(this, item, changed, channel));
+            holdTimer = new Timer(HoldMs);
+            holdTimer.Tick += (s, e) => UiGuard.Tick("App.hold", () =>
+            {
+                heldOk = true;
+                EndHold(holdHeld);
+                return false;
+            });
+            holdTimer.Start();
+        }
+
+        // run: the tap, the menu, or null when another key cancelled the press.
+        private void EndHold(Action run)
+        {
+            holdTimer.Stop();
+            holdTimer = null;
+            holdTap = holdHeld = null;
+            run?.Invoke();
+        }
+
+        // A short line at the top of the screen for a couple of seconds, over any screen or modal (the player's
+        // look: dark in every interface).
+        public void Toast(string text)
+        {
+            if (toast == null)
+            {
+                toast = Widgets.Label("", Theme.Player.TitleSize - 2, Theme.Player.Text, 0, 0);
+                toast.BackgroundColor = new Color(0.09f, 0.09f, 0.09f, 0.9f);
+                Widgets.Round(toast, 12);
+                toast.ParentOrigin = Tizen.NUI.ParentOrigin.TopLeft;
+                toast.PivotPoint = Tizen.NUI.PivotPoint.TopCenter;
+                toast.PositionUsesPivotPoint = true;
+                toast.Position = new Position(960, 70);
+                Window.Instance.Add(toast);
+                toastTimer = new Timer(2000);
+                toastTimer.Tick += (s, e) => UiGuard.Tick("App.toast", () =>
+                {
+                    toast.Hide();
+                    return false;
+                });
+            }
+            toast.Text = "   " + text + "   ";
+            toast.Show();
+            toast.RaiseToTop();
+            toastTimer.Stop();
+            toastTimer.Start();
+        }
+
         // startMs >= 0: start there (e.g. where the home's video preview was); -1: the usual resume point.
         public void Play(VideoItem item, long startMs = -1)
         {
@@ -347,8 +416,16 @@ namespace OmegaTube
         {
             if (e.Key.State == Key.StateType.Up)
             {
-                NativeCore.Log("keyup " + e.Key.KeyPressedName + " held=" + (e.Key.Time - pressedAt) + " time=" + e.Key.Time);   // TV branch only
-                KeyReleased?.Invoke(e.Key.KeyPressedName, e.Key.Time - pressedAt);
+                uint heldMs = e.Key.Time - pressedAt;
+                if (e.Key.KeyPressedName == "Return")
+                {
+                    heldOk = false;
+                    if (holdTimer != null)
+                    {
+                        EndHold(heldMs < HoldMs ? holdTap : holdHeld);
+                    }
+                }
+                KeyReleased?.Invoke(e.Key.KeyPressedName, heldMs);
                 downKey = null;
                 return;
             }
@@ -363,6 +440,22 @@ namespace OmegaTube
             }
             string key = e.Key.KeyPressedName;
             UiWork.KeyPressed();   // deferred card filling yields to navigation
+            if (key == "Return" && heldOk)
+            {
+                return;   // OK repeating while held (a keyboard, the emulator): the first press counts
+            }
+            if (holdTimer != null)
+            {
+                if (key == "Return")
+                {
+                    return;
+                }
+                EndHold(null);   // another key while OK is down forgets the press; Back does nothing else
+                if (key == "XF86Back" || key == "Escape")
+                {
+                    return;
+                }
+            }
             if (dialog != null)
             {
                 dialog.OnKey(key);

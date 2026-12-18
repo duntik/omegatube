@@ -30,7 +30,7 @@ namespace OmegaTube.Ui
         // Asks UiWork to call BuildNext. A ShelfList replaces it to order the work of all its rows.
         public Action RequestWork;
 
-        private readonly Func<string, Task<FeedPage>> loader;
+        private Func<string, Task<FeedPage>> loader;
         private readonly Func<bool> pump;
         private readonly TextLabel status;
         private readonly View strip;
@@ -40,6 +40,7 @@ namespace OmegaTube.Ui
         private string cacheKey;   // home rows: first page cached for an instant start-up
         private bool fresh;        // first network page received
         private bool loading;
+        private int emptyPages;    // consecutive pages that came empty (FeedFilter took everything out)
         private bool focused;
         private Animation slide;
         private readonly int cardWidth;
@@ -55,7 +56,9 @@ namespace OmegaTube.Ui
 
         private int Step => cardWidth + cardGap;
 
-        public FeedRow(string title, string query, int width) : this(title, c => YouTube.Search(query, c), width)
+        // Search results: without the blocked channels' videos, but with the watched ones (FeedFilter).
+        public FeedRow(string title, string query, int width)
+            : this(title, FeedFilter.Wrap(c => YouTube.Search(query, c), false), width)
         {
             Query = query;
         }
@@ -111,9 +114,11 @@ namespace OmegaTube.Ui
         }
 
         // Items already fetched (a home shelf): no first request; the loader only gives the next pages.
-        // Called again with the network version of a cached shelf: cards of the same videos are kept.
-        public void Seed(List<VideoItem> newItems, string nextContinuation)
+        // Called again with the network version of a cached shelf: cards of the same videos are kept, and `more`
+        // replaces the loader the cached row was built with (the shelf's own: FeedFilter's for Home).
+        public void Seed(List<VideoItem> newItems, string nextContinuation, Func<string, Task<FeedPage>> more = null)
         {
+            loader = more ?? loader;
             fresh = true;
             continuation = nextContinuation ?? "";
             ReplaceItems(newItems);
@@ -219,6 +224,13 @@ namespace OmegaTube.Ui
             continuation = page.Continuation;
             status.Text = items.Count == 0 ? T("No videos") : "";
             UpdateVisible();
+            // No key press would ask for the page after an emptied one. A few only: the suggestions' loader ignores
+            // the continuation and gives the same page again.
+            emptyPages = page.Items.Count == 0 ? emptyPages + 1 : 0;
+            if (emptyPages > 0 && emptyPages <= 3)
+            {
+                MaybeLoadMore();
+            }
         }
 
         public void SetFocused(bool value)
@@ -304,6 +316,27 @@ namespace OmegaTube.Ui
                 Shown = shown;
                 Widgets.SetVisible(this, shown);
             }
+        }
+
+        // Takes out the videos `hidden` matches (FeedFilter: a channel just blocked, a video just watched), the focus
+        // staying where it was.
+        public void Drop(Predicate<VideoItem> hidden)
+        {
+            List<VideoItem> kept = items.FindAll(v => !hidden(v));
+            if (kept.Count == items.Count)
+            {
+                return;
+            }
+            int focus = FeedFilter.Kept(items, FocusIndex, hidden);
+            ReplaceItems(kept);
+            FocusIndex = Math.Min(focus, Math.Max(0, items.Count - 1));
+            slide = Widgets.Slide(strip, SlideX, stripY, slide);
+            if (fresh && items.Count == 0)
+            {
+                status.Text = T("No videos");
+            }
+            UpdateVisible();
+            MaybeLoadMore();
         }
 
         // Progress bars may have changed after watching something.

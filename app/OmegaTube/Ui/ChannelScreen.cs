@@ -148,9 +148,10 @@ namespace OmegaTube.Ui
             }
             if (key == "Return")
             {
-                if (grid.FocusedItem != null)
+                VideoItem item = grid.FocusedItem;
+                if (item != null)
                 {
-                    App.Play(grid.FocusedItem);
+                    App.PressCard(item, () => App.Play(item), grid.RefreshProgress, channel: false);
                 }
                 return true;
             }

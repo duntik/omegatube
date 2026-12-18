@@ -401,6 +401,35 @@ namespace OmegaTube.Ui
             }
         }
 
+        // Takes out the videos `hidden` matches (FeedFilter: a channel just blocked, a video just watched), the focus
+        // staying where it was.
+        public void Drop(Predicate<VideoItem> hidden)
+        {
+            List<VideoItem> kept = items.FindAll(v => !hidden(v));
+            var shownHighlights = new List<VideoItem>();
+            foreach (Card c in highlights)
+            {
+                shownHighlights.Add(c.Item);
+            }
+            List<VideoItem> keptHighlights = shownHighlights.FindAll(v => !hidden(v));
+            if (kept.Count == items.Count && keptHighlights.Count == highlights.Count)
+            {
+                return;
+            }
+            FocusedCard()?.SetFocused(false);
+            int newFocus = FeedFilter.Kept(items, focus, hidden);
+            hlFocus = FeedFilter.Kept(shownHighlights, hlFocus, hidden);
+            SetHighlights(keptHighlights);   // first: it moves the grid (gridTop)
+            ReplaceItems(kept);
+            focus = Math.Min(newFocus, Math.Max(0, items.Count - 1));
+            if (fresh && Count == 0)
+            {
+                status.Text = T("No videos");
+            }
+            AfterChange();
+            MaybePrefetch();
+        }
+
         // Arrow keys. Returns false when the move leaves the grid on that side (Left at the first column,
         // Up on the first row), so the screen can move the focus elsewhere.
         public bool Move(string key)

@@ -57,9 +57,9 @@ namespace OmegaTube.Data
             {
                 items.Add(new Dictionary<string, object>
                 {
-                    ["id"] = v.Id, ["title"] = v.Title, ["channel"] = v.Channel, ["duration"] = v.Duration,
-                    ["views"] = v.Views, ["published"] = v.Published, ["thumbnail"] = v.Thumbnail, ["live"] = v.Live,
-                    ["watched"] = v.WatchedPercent, ["playlistId"] = v.PlaylistId, ["kind"] = v.Kind,
+                    ["id"] = v.Id, ["title"] = v.Title, ["channel"] = v.Channel, ["channelId"] = v.ChannelId,
+                    ["duration"] = v.Duration, ["views"] = v.Views, ["published"] = v.Published, ["thumbnail"] = v.Thumbnail,
+                    ["live"] = v.Live, ["watched"] = v.WatchedPercent, ["playlistId"] = v.PlaylistId, ["kind"] = v.Kind,
                     ["music"] = v.Music,
                 });
             }
@@ -123,6 +123,21 @@ namespace OmegaTube.Data
                 positions.Remove(oldest);
             }
             WriteJson("positions.json", positions);
+        }
+
+        // "Mark as watched": a full bar, and the player starts over (a finished video does).
+        public static void MarkWatched(string videoId)
+        {
+            SavePosition(videoId, 1, 1);
+        }
+
+        // "Mark as unwatched": no bar and no resume point.
+        public static void ForgetPosition(string videoId)
+        {
+            if (positions != null && positions.Remove(videoId))
+            {
+                WriteJson("positions.json", positions);
+            }
         }
 
         private static object ReadJson(string name)

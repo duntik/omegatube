@@ -34,6 +34,9 @@ struct Format {
 // One entry of a feed (search results, channel videos...).
 struct FeedItem {
     std::string video_id, title, channel, duration, published, thumbnail;
+    // The channel's id ("UC…") where the item links to its page (byline, avatar, the TV menu's "Go to channel");
+    // empty when it does not (mixes, YouTube Music).
+    std::string channel_id;
     // The view (live: viewer) count as YouTube writes it in the client language ("1,2 M de vues", "32K"): only
     // read by the parsers; the app gets view_count(views_text) and words it itself.
     std::string views_text;

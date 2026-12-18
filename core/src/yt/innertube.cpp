@@ -136,12 +136,36 @@ std::string moving_thumbnail(const json& v) {
     return "";
 }
 
+// The item's channel: the first browse endpoint to a channel page ("UC" + 22 characters) under j, depth first (keys
+// in alphabetical order: json objects are maps), "" when none (mixes). The avatar and the byline point to it; the
+// byline of a collaboration opens the list of its channels, the uploader first.
+std::string channel_id_in(const json& j) {
+    if (j.is_object()) {
+        auto browse = j.find("browseEndpoint");
+        if (browse != j.end() && browse->is_object()) {
+            auto id = browse->find("browseId");
+            if (id != browse->end() && id->is_string()) {
+                const std::string& s = id->get_ref<const std::string&>();
+                if (s.size() == 24 && s.compare(0, 2, "UC") == 0) return s;
+            }
+        }
+    }
+    if (j.is_object() || j.is_array())
+        for (const json& child : j)
+            if (std::string id = channel_id_in(child); !id.empty()) return id;
+    return "";
+}
+
 void parse_video_renderer(const json& v, Feed& out) {
     FeedItem item;
     item.video_id = v.value("videoId", "");
     if (item.video_id.empty()) return;
     item.title = text_of(v.value("title", json::object()));
     item.channel = text_of(v.value("ownerText", v.value("longBylineText", json::object())));
+    // The byline first: description snippets, searched earlier in key order, may link to other channels.
+    item.channel_id = channel_id_in(v.value("ownerText", v.value("longBylineText", json::object())));
+    if (item.channel_id.empty())
+        item.channel_id = channel_id_in(v.value("channelThumbnailSupportedRenderers", json::object()));
     item.duration = text_of(v.value("lengthText", json::object()));
     item.views_text = text_of(v.value("shortViewCountText", v.value("viewCountText", json::object())));
     item.published = text_of(v.value("publishedTimeText", json::object()));
@@ -165,6 +189,7 @@ void parse_playlist_video(const json& v, Feed& out) {
     if (item.video_id.empty()) return;
     item.title = text_of(v.value("title", json::object()));
     item.channel = text_of(v.value("shortBylineText", json::object()));
+    item.channel_id = channel_id_in(v.value("shortBylineText", json::object()));
     item.duration = text_of(v.value("lengthText", json::object()));
     const json& runs = v.value("videoInfo", json::object()).value("runs", json::array());
     if (!runs.empty()) item.views_text = runs[0].value("text", "");
@@ -246,6 +271,7 @@ void parse_tile(const json& t, Feed& out) {
     if (!parts.empty()) item.channel = parts[0];
     if (parts.size() > 1) item.views_text = parts[1];
     if (parts.size() > 2) item.published = parts[2];
+    item.channel_id = channel_id_in(t);
     item.thumbnail = "https://i.ytimg.com/vi/" + item.video_id + "/mqdefault.jpg";
     item.preview = moving_thumbnail(t);
     for (const json& o : header.value("thumbnailOverlays", json::array())) {
@@ -292,6 +318,7 @@ void parse_lockup(const json& l, Feed& out) {
     if (!parts.empty()) item.channel = parts[0];
     if (parts.size() > 1) item.views_text = parts[1];
     if (parts.size() > 2) item.published = parts[2];
+    item.channel_id = channel_id_in(l);
     item.thumbnail = "https://i.ytimg.com/vi/" + item.video_id + "/mqdefault.jpg";
     item.preview = moving_thumbnail(l);
     std::string image = l.value("contentImage", json::object()).dump();
@@ -1205,7 +1232,10 @@ bool Client::channel(const std::string& channel_id, const std::string& continuat
             item.views_text = item.channel;
             item.channel.clear();
         }
-        if (item.channel.empty()) item.channel = header.title;
+        if (item.channel.empty()) {
+            item.channel = header.title;
+            if (item.channel_id.empty()) item.channel_id = channel_id;
+        }
     }
     OLOG("yt: channel %s%s -> %zu items", channel_id.c_str(), continuation.empty() ? "" : " (next page)",
          out.items.size());

@@ -9,6 +9,7 @@ namespace OmegaTube.Data
     public class VideoItem
     {
         public string Id, Title, Channel, Duration, Published, Thumbnail;
+        public string ChannelId = "";   // "UC…", "" when the feed does not give it (mixes, YouTube Music, older caches)
         public long Views = -1;   // view count (live: viewers), -1 when unknown; worded by I18n.Views / Watching
         public string Preview = "";   // animated-preview WebP (richThumbnail), empty when none
         public bool Live;
@@ -433,6 +434,7 @@ namespace OmegaTube.Data
                     Id = Json.Str(o, "id"),
                     Title = Json.Str(o, "title"),
                     Channel = Json.Str(o, "channel"),
+                    ChannelId = Json.Str(o, "channelId"),
                     Duration = Json.Str(o, "duration"),
                     Views = (long)Json.Num(o, "views", -1),   // a text in caches older than 1.7.2: unknown
                     Published = Json.Str(o, "published"),

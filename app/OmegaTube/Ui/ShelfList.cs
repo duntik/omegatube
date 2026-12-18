@@ -173,6 +173,8 @@ namespace OmegaTube.Ui
             {
                 bool grid = s.Grid;
                 string title = grid || s.Title.Length > 0 ? s.Title : T("Recommended");
+                // Items beyond the shelf's first ones: the same browse call with the row's continuation.
+                Func<string, Task<FeedPage>> more = s.Loader ?? (c => YouTube.Browse("", c));
                 int i = rows.Count;
                 FeedRow row = reuse != null && i < reuse.Count && reuse[i]?.Title == title && reuse[i].IsGrid == grid ? reuse[i] : null;
                 if (row != null)
@@ -181,9 +183,8 @@ namespace OmegaTube.Ui
                 }
                 else
                 {
-                    // Items beyond the shelf's first ones: the same browse call with the row's continuation.
                     bool big = FeaturedFirst && i == 0;
-                    row = new FeedRow(title, s.Loader ?? (c => YouTube.Browse("", c)), width,
+                    row = new FeedRow(title, more, width,
                                       big ? spec.FirstCardWidth : grid ? spec.GridCardWidth : spec.CardWidth, leftInset,
                                       grid ? (title.Length > 0 ? spec.GridTitledRowHeight : spec.GridRowHeight) : RowHeightAt(i),
                                       Theme.Card(big ? spec.FirstCard : spec.Card),
@@ -195,7 +196,7 @@ namespace OmegaTube.Ui
                     content.Add(row);
                 }
                 rows.Add(row);
-                row.Seed(s.Items, seedContinuations ? s.Continuation : "");
+                row.Seed(s.Items, seedContinuations ? s.Continuation : "", more);
             }
         }
 
@@ -301,6 +302,35 @@ namespace OmegaTube.Ui
             {
                 r.RefreshProgress();
             }
+        }
+
+        // Takes out the videos `hidden` matches (FeedFilter), and the rows that leaves without any
+        // (but a featured first row: the next one is not built for its place).
+        public void Drop(Predicate<VideoItem> hidden)
+        {
+            for (int i = rows.Count - 1; i >= 0; i--)
+            {
+                int before = rows[i].Count;
+                rows[i].Drop(hidden);
+                if (before == 0 || rows[i].Count > 0 || (FeaturedFirst && i == 0))
+                {
+                    continue;
+                }
+                content.Remove(rows[i]);
+                rows[i].Dispose();
+                rows.RemoveAt(i);
+                if (focus > i)
+                {
+                    focus--;   // the focused row stays the same one
+                }
+            }
+            focus = Math.Min(focus, Math.Max(0, rows.Count - 1));
+            if (fresh && rows.Count == 0)
+            {
+                status.Text = T("No videos");
+            }
+            AfterChange();
+            MaybePrefetch();
         }
 
         // Arrow keys. Returns false when the move leaves the list on that side (Left at a row's first card).
