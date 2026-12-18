@@ -75,6 +75,14 @@ namespace OmegaTube.Data
         public bool Done;   // skipped once (or passed): never re-triggered
     }
 
+    // DeArrow's answer for a video: the community's title and thumbnail (a local file), empty where YouTube's stay.
+    // Picture null: the community has one that is not here (thumbnails were off, not rendered yet, file pruned).
+    public class Branding
+    {
+        public string Id, Title, Picture;
+        public DateTime RetryAt;   // a picture not rendered yet: not asked again before this
+    }
+
     // One entry of the quality panel: the format a height cap selects.
     public class VideoQuality
     {
@@ -479,6 +487,26 @@ namespace OmegaTube.Data
                     });
                 }
                 list.Sort((a, b) => a.StartMs.CompareTo(b.StartMs));
+                return list;
+            });
+        }
+
+        // DeArrow titles of a few videos (one batch), with their thumbnails when pictureBase is given (see
+        // omega_dearrow); null when a request failed.
+        public static Task<List<Branding>> DeArrow(List<string> videoIds, string pictureBase)
+        {
+            return Task.Run(() =>
+            {
+                object root = Call(NativeCore.DeArrow(string.Join(",", videoIds), pictureBase ?? ""));
+                if (Json.Str(root, "error", null) != null)
+                {
+                    return null;
+                }
+                var list = new List<Branding>();
+                foreach (object o in Json.Arr(root, "videos") ?? new List<object>())
+                {
+                    list.Add(new Branding { Id = Json.Str(o, "id"), Title = Json.Str(o, "title"), Picture = Json.Str(o, "picture", null) });
+                }
                 return list;
             });
         }

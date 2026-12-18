@@ -57,6 +57,7 @@ namespace OmegaTube
                 NativeCore.Init(DirectoryInfo.Data);
                 BugReport.CoreLoaded = true;
                 LocalStore.Init(DirectoryInfo.Data);
+                DeArrow.Init(Config);
                 NativeCore.SetLocale(Config.Language, Config.Region);
                 EcoreWindow = GetEcoreWindow(window);
                 Home = new HomeScreen(this);

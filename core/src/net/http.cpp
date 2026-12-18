@@ -358,6 +358,7 @@ bool Connection::read_headers() {
     }
     std::string cl = header("Content-Length");
     content_length_ = cl.empty() ? -1 : std::stoll(cl);
+    if (status_ == 204 || status_ == 304) content_length_ = 0;  // never a body, and often no Content-Length to say so
     chunked_ = header("Transfer-Encoding").find("chunked") != std::string::npos;
     reusable_ = !iequals(header("Connection"), "close") && (chunked_ || content_length_ >= 0);
     body_done_ = false;

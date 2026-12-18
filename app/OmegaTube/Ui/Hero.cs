@@ -105,6 +105,8 @@ namespace OmegaTube.Ui
             }
             if (item.Id == currentId)
             {
+                Retitle();   // DeArrow may have answered for its card, or failed or dropped the hero's request
+                DeArrow.Request(item, Retitle);
                 Arm();
                 return;
             }
@@ -112,8 +114,9 @@ namespace OmegaTube.Ui
             currentId = item.Id;
             currentItem = item;
             doneId = null;   // back on a card after leaving it: its countdown runs again
-            title.Text = item.Title ?? "";
+            title.Text = DeArrow.Title(item) ?? "";
             meta.Text = MetaLine(item);
+            DeArrow.Request(item, Retitle);
             // The sharp 1280x720 picture, shown once it is loaded (never a blurry stage first); the small 16:9 one for a
             // video that has none.
             if (!string.IsNullOrEmpty(item.Id))
@@ -125,6 +128,17 @@ namespace OmegaTube.Ui
                 art.Show(null, item.Thumbnail ?? "", null);
             }
             Arm();
+        }
+
+        // DeArrow answered after the focus came: its title replaces YouTube's. (Its picture is card-sized: the hero keeps
+        // YouTube's full-size one.)
+        private void Retitle()
+        {
+            string text = HasBody() && currentItem != null ? DeArrow.Title(currentItem) ?? "" : null;
+            if (text != null && text != title.Text)
+            {
+                title.Text = text;
+            }
         }
 
         // Another category opened: its first picture fades in from nothing instead of over the old category's.

@@ -302,7 +302,7 @@ namespace OmegaTube
         private static CreateYtFn _playerCreateYouTube;
         private static CreatePreviewFn _playerCreatePreview;
         private static CreateYtAudioFn _playerCreateYouTubeAudio;
-        private static Ip_bb _musicQueue, _fetchImage;
+        private static Ip_bb _musicQueue, _fetchImage, _deArrow;
         private static Ip_b _musicHome, _musicType;
         private static Ip_bbbbbi _musicLyrics;
         private static I_b _previewPrefetch;
@@ -385,6 +385,7 @@ namespace OmegaTube
             _authAccounts = Fn<Ip_v>("omega_auth_accounts");
             _authSwitch = Fn<Ip_b>("omega_auth_switch");
             _sbSegments = Fn<Ip_b>("omega_sb_segments");
+            _deArrow = Fn<Ip_bb>("omega_dearrow");
             _free = Fn<V_ip>("omega_free");
         }
 
@@ -450,6 +451,8 @@ namespace OmegaTube
         public static IntPtr AuthAccounts() => _authAccounts();
         public static IntPtr AuthSwitch(string id) => _authSwitch(Utf8z(id));
         public static IntPtr SbSegments(string videoId) => _sbSegments(Utf8z(videoId));
+        // Comma-separated ids; pictures written to pictureBase + id + ".bmp" ("" = titles only). See omega_dearrow.
+        public static IntPtr DeArrow(string videoIds, string pictureBase) => _deArrow(Utf8z(videoIds), Utf8z(pictureBase));
         public static IntPtr MusicType(string videoId) => _musicType(Utf8z(videoId));
         public static IntPtr MusicHome(string continuation) => _musicHome(Utf8z(continuation));
         public static IntPtr MusicQueue(string videoId, string playlistId) => _musicQueue(Utf8z(videoId), Utf8z(playlistId));

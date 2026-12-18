@@ -191,7 +191,7 @@ bool is_webp(const std::string& bytes) {
     return bytes.size() >= 12 && bytes.compare(0, 4, "RIFF") == 0 && bytes.compare(8, 4, "WEBP") == 0;
 }
 
-bool webp_still_to_bmp(const std::string& webp, const std::string& path, std::string& error) {
+bool webp_still_to_bmp(const std::string& webp, const std::string& path, std::string& error, int fit_w, int fit_h) {
     if (path.empty()) {
         error = "webp: no output path";
         return false;
@@ -203,21 +203,44 @@ bool webp_still_to_bmp(const std::string& webp, const std::string& path, std::st
             error = "webp: not a WebP image";
             return false;
         }
-        const int w = features.width, h = features.height;
-        if (w <= 0 || h <= 0 || w > kMaxStillW || h > kMaxStillH) {
+        int w = features.width, h = features.height;
+        const bool fit = fit_w > 0 && fit_h > 0;   // scaled while decoding: a 1080p or portrait frame is fine too
+        if (w <= 0 || h <= 0 || w > (fit ? 1920 : kMaxStillW) || h > (fit ? 1920 : kMaxStillH)) {
             error = "webp: image too large";
             return false;
+        }
+        WebPDecoderConfig config;
+        if (!WebPInitDecoderConfig(&config)) {
+            error = "webp: decoder version mismatch";
+            return false;
+        }
+        config.output.colorspace = MODE_RGBA;
+        if (fit) {
+            // Cut to the target's shape (centred), then scaled by the decoder: never decoded at full size.
+            int cw = w, ch = h;
+            if (static_cast<int64_t>(w) * fit_h > static_cast<int64_t>(h) * fit_w)
+                cw = static_cast<int>(static_cast<int64_t>(h) * fit_w / fit_h);
+            else
+                ch = static_cast<int>(static_cast<int64_t>(w) * fit_h / fit_w);
+            config.options.use_cropping = 1;
+            config.options.crop_left = (w - cw) / 2;
+            config.options.crop_top = (h - ch) / 2;
+            config.options.crop_width = cw;
+            config.options.crop_height = ch;
+            config.options.use_scaling = 1;
+            config.options.scaled_width = w = fit_w;
+            config.options.scaled_height = h = fit_h;
         }
         std::vector<uint8_t> bmp;
         {
             std::lock_guard<std::mutex> lock(decode_mutex);
-            int dw = 0, dh = 0;
-            uint8_t* rgba = WebPDecodeRGBA(bytes, webp.size(), &dw, &dh);
-            if (!rgba || dw != w || dh != h) {
-                if (rgba) WebPFree(rgba);
+            if (WebPDecode(bytes, webp.size(), &config) != VP8_STATUS_OK || config.output.width != w ||
+                config.output.height != h || config.output.u.RGBA.stride != w * 4) {
+                WebPFreeDecBuffer(&config.output);
                 error = "webp: decode failed";
                 return false;
             }
+            const uint8_t* rgba = config.output.u.RGBA.rgba;
             const size_t stride = (static_cast<size_t>(w) * 3 + 3) & ~static_cast<size_t>(3);
             bmp.assign(54 + stride * static_cast<size_t>(h), 0);
             bmp[0] = 'B';
@@ -231,7 +254,7 @@ bool webp_still_to_bmp(const std::string& webp, const std::string& path, std::st
             put16(bmp, 28, 24);
             put32(bmp, 34, static_cast<uint32_t>(stride * h));
             blit_cell(rgba, w, h, bmp.data() + 54, stride, h, 0, 0);
-            WebPFree(rgba);
+            WebPFreeDecBuffer(&config.output);
         }
         return write_atomically(bmp, path, error);
     } catch (const std::exception& e) {

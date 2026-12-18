@@ -195,6 +195,10 @@ OMEGA_API char* omega_music_lyrics(const char* video_id, const char* lyrics_id, 
                                    const char* album, int duration_s);
 // SponsorBlock: {"segments":[{"category","start","end"}]} (seconds) or {"error"}.
 OMEGA_API char* omega_sb_segments(const char* video_id);
+// DeArrow, for comma-separated video ids: {"videos":[{"id","title","picture"}]}, one per id, title / picture empty
+// where YouTube's stay. picture: the community's thumbnail as a 320x180 BMP, written to picture_base + id + ".bmp";
+// null when not fetched (picture_base "": titles only) or not rendered yet. {"error"} when a title request failed.
+OMEGA_API char* omega_dearrow(const char* video_ids, const char* picture_base);
 OMEGA_API void omega_free(void* p);
 
 // ---- Google account (OAuth device flow) ----

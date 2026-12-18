@@ -41,6 +41,7 @@ namespace OmegaTube.Ui
         private ImageView anim, corners;   // animated preview over the thumbnail, and the frame that rounds its corners
         private View titleClip;
         private TextLabel title, meta, marquee;   // marquee: the title at its full width, scrolled while focused
+        private string titleText, thumbUrl;   // what the card shows: YouTube's, or DeArrow's once it answered
         private float marqueeOverflow;
         private bool noMarquee;            // the title fits: nothing to scroll
         private Animation fadeInfo, fadeAnim, marqueeAnim, zoom;
@@ -118,6 +119,10 @@ namespace OmegaTube.Ui
             {
                 Shown = shown;
                 Widgets.SetVisible(this, shown);
+                if (shown)
+                {
+                    AskDeArrow();
+                }
             }
         }
 
@@ -129,6 +134,7 @@ namespace OmegaTube.Ui
                 return;
             }
             Filled = true;
+            titleText = DeArrow.Title(Item);
             string badge = Item.Live ? T("LIVE") : Item.Duration;
             if (!string.IsNullOrEmpty(badge))
             {
@@ -148,7 +154,7 @@ namespace OmegaTube.Ui
                 int titleW = width - 2 * InfoInset - 2 * TitlePad;
                 titleClip = new View { Position = new Position(TitlePad, 9), Size = new Size(titleW, 36),
                                        ClippingMode = ClippingModeType.ClipChildren };
-                title = Widgets.Label(Item.Title, Theme.BodySize, spec.OverlayTextColor ?? Theme.Text, titleW, 36);
+                title = Widgets.Label(titleText, Theme.BodySize, spec.OverlayTextColor ?? Theme.Text, titleW, 36);
                 titleClip.Add(title);
                 info.Add(titleClip);
                 // Channel, views and age on one line under the card.
@@ -164,7 +170,7 @@ namespace OmegaTube.Ui
             }
             else if (Boxed)
             {
-                title = Widgets.Label(Item.Title, Theme.BodySize, Theme.Text, width - 24, 62);
+                title = Widgets.Label(titleText, Theme.BodySize, Theme.Text, width - 24, 62);
                 title.MultiLine = true;
                 title.Position = new Position(12, 8);
                 info.Add(title);
@@ -175,21 +181,67 @@ namespace OmegaTube.Ui
                 ApplyFocusColors();
             }
 
-            if (!string.IsNullOrEmpty(Item.Thumbnail))
+            AskDeArrow();   // also starts the thumbnail
+        }
+
+        // When the card fills, and again when it is shown or focused: shows what DeArrow already knows (an answer that
+        // came for another card of the video, a setting changed since) and asks for what it still misses (a request
+        // dropped by a fast scroll or failed).
+        private void AskDeArrow()
+        {
+            if (Filled)
             {
-                Widgets.MaskedImage(thumb, Item.Thumbnail, Theme.ImagePath(spec.Mask));
+                ShowDeArrow();
+                DeArrow.Request(Item, Rebrand);
             }
+        }
+
+        // DeArrow answered: the card may have gone meanwhile.
+        private void Rebrand()
+        {
+            if (HasBody())
+            {
+                ShowDeArrow();
+            }
+        }
+
+        private void ShowDeArrow()
+        {
+            if (title != null)
+            {
+                SetTitle(DeArrow.Title(Item));
+            }
+            string url = DeArrow.Thumbnail(Item);
+            if (!string.IsNullOrEmpty(url) && url != thumbUrl)
+            {
+                thumbUrl = url;
+                Widgets.MaskedImage(thumb, url, Theme.ImagePath(spec.Mask));
+            }
+        }
+
+        private void SetTitle(string text)
+        {
+            if (text == titleText)
+            {
+                return;
+            }
+            titleText = text;
+            title.Text = text;
+            DropMarquee();   // measured for the old title
         }
 
         // The same video in a fresher page (network after cache): keeps the card and its loaded thumbnail.
         public void Rebind(VideoItem item)
         {
+            if (thumbUrl == Item.Thumbnail)
+            {
+                thumbUrl = item.Thumbnail;   // the same picture, perhaps at another URL: not loaded again
+            }
             Item = item;
             if (Filled && !TextLess)
             {
-                title.Text = item.Title;
+                SetTitle(DeArrow.Title(item));
                 meta.Text = MetaLine(item);
-                DropMarquee();   // measured for the old title
             }
             UpdateProgress();
         }
@@ -292,7 +344,7 @@ namespace OmegaTube.Ui
             if (marquee == null)
             {
                 // Measured once, on first focus: the same title at its natural width.
-                TextLabel m = Widgets.Label(Item.Title, Theme.BodySize, Theme.Text);
+                TextLabel m = Widgets.Label(titleText, Theme.BodySize, Theme.Text);
                 titleClip.Add(m);
                 float overflow = 0f;
                 try
@@ -360,6 +412,10 @@ namespace OmegaTube.Ui
                 return;   // grids refresh every card's state after a page: no animation for unchanged ones
             }
             this.focused = focused;
+            if (focused)
+            {
+                AskDeArrow();
+            }
             if (spec.Outline != null)
             {
                 ShowRing(focused);

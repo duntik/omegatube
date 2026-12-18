@@ -997,6 +997,49 @@ char* omega_sb_segments(const char* video_id) {
     return to_c_json({{"segments", list}});
 }
 
+char* omega_dearrow(const char* video_ids, const char* picture_base) {
+    try {
+        std::vector<std::string> ids;
+        std::string all = video_ids ? video_ids : "", error;
+        for (size_t start = 0, comma; start < all.size(); start = comma + 1) {
+            comma = all.find(',', start);
+            if (comma == std::string::npos) comma = all.size();
+            std::string id = all.substr(start, comma - start);
+            if (valid_video_id(id)) ids.push_back(id);
+        }
+        std::vector<omega::yt::Branding> found;
+        if (!omega::yt::dearrow_branding(ids, found, error)) return to_c_json({{"error", error}});
+        // The thumbnail server renders on demand and sends WebP, which the TV does not draw: each picture is decoded
+        // at the size of YouTube's card thumbnail (mqdefault), over one kept-alive connection. One it did not render
+        // (204 when busy) is null, to ask again later; the server unreachable, the rest of the batch is not tried.
+        const std::string base = picture_base ? picture_base : "";
+        bool reachable = !base.empty();
+        omega::net::Connection conn;
+        nlohmann::json list = nlohmann::json::array();
+        for (const auto& b : found) {
+            nlohmann::json picture = b.thumbnail.empty() ? nlohmann::json("") : nlohmann::json();
+            if (reachable && !b.thumbnail.empty()) {
+                omega::net::Request req;
+                req.url = b.thumbnail;
+                reachable = conn.send(req);
+                std::string body = reachable ? conn.read_all(2u << 20) : "", why;
+                std::string path = base + b.video_id + ".bmp";
+                if (!reachable)
+                    why = conn.error();
+                else if (conn.status() != 200 || !omega::media::is_webp(body))
+                    why = "http " + std::to_string(conn.status());
+                else if (omega::media::webp_still_to_bmp(body, path, why, 320, 180))
+                    picture = path;
+                if (picture.is_null()) OLOG("dearrow %s: no picture: %s", b.video_id.c_str(), why.c_str());
+            }
+            list.push_back({{"id", b.video_id}, {"title", b.title}, {"picture", picture}});
+        }
+        return to_c_json({{"videos", list}});
+    } catch (const std::exception& e) {
+        return to_c_json({{"error", std::string("dearrow: ") + e.what()}});
+    }
+}
+
 void omega_init(const char* data_dir) {
     std::string dir = data_dir ? data_dir : "";
     if (!dir.empty() && dir.back() != '/') dir += '/';
