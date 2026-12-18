@@ -9,7 +9,8 @@ namespace OmegaTube.Ui
     // each centred, so a shorter row sits between the keys of the one above as on a phone keyboard, then the action
     // row: the symbols page key, the layout switch key (with two layouts) and the host's action keys.
     // Holding OK on a key opens its variants (é è ê… on e, ! on 1); a small one in the key's corner says which keys
-    // have some. Holding OK on Delete keeps deleting. The remote's number keys type digits.
+    // have some. Holding OK on Delete keeps deleting. The remote's number keys type digits; a USB or Bluetooth
+    // keyboard types what its keys say (App.KeyText, read in Key()) and its Backspace deletes.
     // The host forwards remote keys to Key() and moves its own focus when Key() returns false.
     public class OnScreenKeyboard : View
     {
@@ -272,10 +273,15 @@ namespace OmegaTube.Ui
                     Typed?.Invoke(letter);
                 }
             }
-            bool digit = key.Length == 1 && char.IsDigit(key[0]);
+            // What a keyboard's key types in the TV's layout, or a digit key's name (the remote's number keys too).
+            string text = App.KeyText.Length > 0 ? App.KeyText : null;
+            if (text == null && key.Length == 1 && char.IsDigit(key[0]))
+            {
+                text = key;
+            }
             if (variants != null)
             {
-                if (!digit)
+                if (text == null && key != "BackSpace")
                 {
                     return VariantKey(key);
                 }
@@ -317,15 +323,38 @@ namespace OmegaTube.Ui
                 case "Return":
                     Press();
                     return true;
+                case "BackSpace":   // a keyboard's: one deletion per press, and it repeats while held
+                    FocusConfirm();
+                    Pressed?.Invoke(repeatAction);
+                    return true;
                 default:
-                    if (digit)
+                    if (text == null)
                     {
-                        Typed?.Invoke(key);   // the remote's number keys
+                        return false;
                     }
-                    return digit;
+                    if (App.KeyText.Length > 0)
+                    {
+                        FocusConfirm();
+                    }
+                    Typed?.Invoke(text);
+                    return true;
             }
             Paint();
             return true;
+        }
+
+        // Typing on a keyboard: the focus waits on the confirm key, so that its Enter (Return, like the remote's OK)
+        // searches or sends. The arrows still move from there.
+        private void FocusConfirm()
+        {
+            if (litAction < 0)
+            {
+                return;
+            }
+            row = ActionRow;
+            col = ownKeys + litAction;
+            wantedX = centres[row][col];
+            Paint();
         }
 
         private void MoveToRow(int r)

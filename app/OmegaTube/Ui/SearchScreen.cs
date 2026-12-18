@@ -50,7 +50,7 @@ namespace OmegaTube.Ui
             keyboard = new OnScreenKeyboard(KeyW, KeyH, KeyGap, new System.Func<string>[]
             {
                 () => T("Space"), () => "← " + T("Delete"), () => T("Clear"), () => T("Search"),
-            }, repeatAction: (int)KeyAction.Delete);
+            }, repeatAction: (int)KeyAction.Delete, litAction: (int)KeyAction.Search);
             keyboard.Position = new Position(KbX, KbY);
             keyboard.Typed = s =>
             {
@@ -112,6 +112,11 @@ namespace OmegaTube.Ui
 
         public override bool OnKey(string key)
         {
+            // Typing on a keyboard edits the query from anywhere on the screen (to refine the search from the results).
+            if (zone != Zone.Keyboard && (App.KeyText.Length > 0 || key == "BackSpace"))
+            {
+                zone = Zone.Keyboard;
+            }
             switch (zone)
             {
                 case Zone.Keyboard:

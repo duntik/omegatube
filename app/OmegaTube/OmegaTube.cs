@@ -15,6 +15,7 @@ namespace OmegaTube
         private Splash splash;          // launch screen: keys wait until it is gone
         private uint pressedAt;         // time of the first press of the key held down, for KeyReleased
         private string downKey;         // that key (a key that repeats while held sends more presses)
+        private string keyDevice;       // where the last key came from, logged when it changes
 
         public AppConfig Config { get; private set; }
         // The interface plugin that stopped the previous start (Omega was used instead), or null.
@@ -25,6 +26,9 @@ namespace OmegaTube
         public IntPtr EcoreWindow { get; private set; }
         // A key came up, and how long it was down (ms). Screens only get presses: OK held on the keyboard listens here.
         public static event Action<string, uint> KeyReleased;
+        // What the key being handled types on a USB or Bluetooth keyboard: "" for the remote's keys and for keys
+        // that type nothing. The on-screen keyboards add it to their text.
+        public static string KeyText { get; private set; } = "";
 
         protected override void OnCreate()
         {
@@ -345,22 +349,34 @@ namespace OmegaTube
 
         private void HandleKey(Window.KeyEventArgs e)
         {
+            // The keypad's Enter does what Enter does.
+            string key = e.Key.KeyPressedName == "KP_Enter" ? "Return" : e.Key.KeyPressedName;
             if (e.Key.State == Key.StateType.Up)
             {
-                KeyReleased?.Invoke(e.Key.KeyPressedName, e.Key.Time - pressedAt);
-                downKey = null;
+                KeyReleased?.Invoke(key, e.Key.Time - pressedAt);
+                if (key == downKey)
+                {
+                    downKey = null;   // typing fast on a keyboard, the previous key may come up after the next went down
+                }
                 return;
             }
-            if (e.Key.KeyPressedName != downKey)
+            bool repeat = key == downKey;
+            if (!repeat)
             {
-                downKey = e.Key.KeyPressedName;
+                downKey = key;
                 pressedAt = e.Key.Time;
             }
             if (e.Key.State != Key.StateType.Down || stack.Count == 0 || splash != null)
             {
                 return;
             }
-            string key = e.Key.KeyPressedName;
+            // A keyboard repeats Enter and Esc while held: one search, Send or Back per press, like the remote.
+            if (repeat && (key == "Return" || key == "Escape"))
+            {
+                return;
+            }
+            KeyText = TypedText(e.Key, key);
+            LogKeyDevice(e.Key, key);
             UiWork.KeyPressed();   // deferred card filling yields to navigation
             if (dialog != null)
             {
@@ -373,8 +389,48 @@ namespace OmegaTube
             }
         }
 
+        // The name says which key it is, the string what it types in the TV's keyboard layout (Shift, other
+        // alphabets). Digits are left out: the remote's number keys may carry one too, and they are typed by name.
+        private static string TypedText(Key k, string name)
+        {
+            if (name.Length == 1 && char.IsDigit(name[0]))
+            {
+                return "";
+            }
+            string s;
+            try
+            {
+                s = k.KeyString ?? "";
+            }
+            catch (Exception)
+            {
+                return "";   // hidden (in-house) in API 6: should a TV lack it, the remote must keep working
+            }
+            foreach (char c in s)
+            {
+                if (char.IsControl(c))
+                {
+                    return "";   // Enter, Backspace, Tab, Esc, Ctrl + a letter
+                }
+            }
+            return s;
+        }
+
+        // Once per change of device (remote, keyboard): what the TVs send is only known from their logs. The name is
+        // quoted so that bug reports mask it, a Bluetooth keyboard's may be its owner's.
+        private void LogKeyDevice(Key k, string name)
+        {
+            if (!BugReport.CoreLoaded || k.DeviceName == keyDevice)
+            {
+                return;
+            }
+            keyDevice = k.DeviceName;
+            NativeCore.Log("keys from '" + keyDevice + "' (" + k.DeviceClass + "): " + name);
+        }
+
         protected override void OnResume()
         {
+            downKey = null;   // a key that came up while the app was away sent nothing
             if (stack.Count > 0)
             {
                 stack[stack.Count - 1].OnResume();
