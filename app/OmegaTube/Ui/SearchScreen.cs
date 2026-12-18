@@ -169,7 +169,8 @@ namespace OmegaTube.Ui
                     }
                     else if (key == "Return" && results.FocusedItem != null)
                     {
-                        App.Play(results.FocusedItem);
+                        Data.VideoItem item = results.FocusedItem;
+                        App.PressCard(item, () => App.Play(item), results.RefreshProgress);
                     }
                     break;
             }

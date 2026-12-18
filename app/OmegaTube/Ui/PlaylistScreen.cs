@@ -111,9 +111,11 @@ namespace OmegaTube.Ui
             }
             if (key == "Return")
             {
-                if (grid.FocusedItem != null)
+                VideoItem item = grid.FocusedItem;
+                if (item != null)
                 {
-                    App.Play(grid.FocusedItem);   // a video of the list: Kind "video" with its PlaylistId
+                    // A video of the list: Kind "video" with its PlaylistId.
+                    App.PressCard(item, () => App.Play(item), grid.RefreshProgress);
                 }
                 return true;
             }

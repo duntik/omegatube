@@ -451,6 +451,11 @@ namespace OmegaTube
             ["Title…"] = "Titre…",
             ["OK"] = "OK",
             ["Playlist not created: {0}"] = "Playlist non créée : {0}",
+            ["Play from the start"] = "Lire depuis le début",
+            ["Go to channel"] = "Aller à la chaîne",
+            ["Opening the channel…"] = "Ouverture de la chaîne…",
+            ["Mark as watched"] = "Marquer comme regardée",
+            ["Mark as unwatched"] = "Marquer comme non regardée",
         };
 
         private static readonly Dictionary<string, string> Es = new Dictionary<string, string>
@@ -862,6 +867,11 @@ namespace OmegaTube
             ["Title…"] = "Título…",
             ["OK"] = "OK",
             ["Playlist not created: {0}"] = "Lista no creada: {0}",
+            ["Play from the start"] = "Reproducir desde el principio",
+            ["Go to channel"] = "Ir al canal",
+            ["Opening the channel…"] = "Abriendo el canal…",
+            ["Mark as watched"] = "Marcar como visto",
+            ["Mark as unwatched"] = "Marcar como no visto",
         };
 		
 		    private static readonly Dictionary<string, string> Cs = new Dictionary<string, string>
@@ -1273,6 +1283,11 @@ namespace OmegaTube
             ["Title…"] = "Název…",
             ["OK"] = "OK",
             ["Playlist not created: {0}"] = "Playlist nebyl vytvořen: {0}",
+            ["Play from the start"] = "Přehrát od začátku",
+            ["Go to channel"] = "Přejít na kanál",
+            ["Opening the channel…"] = "Otevírám kanál…",
+            ["Mark as watched"] = "Označit jako zhlédnuté",
+            ["Mark as unwatched"] = "Označit jako nezhlédnuté",
         };
         
 		    private static readonly Dictionary<string, string> Ru = new Dictionary<string, string>
@@ -1648,6 +1663,11 @@ namespace OmegaTube
             ["Title…"] = "Название…",
             ["OK"] = "OK",
             ["Playlist not created: {0}"] = "Плейлист не создан: {0}",
+            ["Play from the start"] = "Смотреть с начала",
+            ["Go to channel"] = "Перейти на канал",
+            ["Opening the channel…"] = "Открытие канала…",
+            ["Mark as watched"] = "Отметить как просмотренное",
+            ["Mark as unwatched"] = "Отметить как непросмотренное",
         };
     }
 }

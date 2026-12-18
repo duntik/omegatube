@@ -125,6 +125,21 @@ namespace OmegaTube.Data
             WriteJson("positions.json", positions);
         }
 
+        // "Mark as watched": a full bar, and the player starts over (a finished video does).
+        public static void MarkWatched(string videoId)
+        {
+            SavePosition(videoId, 1, 1);
+        }
+
+        // "Mark as unwatched": no bar and no resume point.
+        public static void ForgetPosition(string videoId)
+        {
+            if (positions != null && positions.Remove(videoId))
+            {
+                WriteJson("positions.json", positions);
+            }
+        }
+
         private static object ReadJson(string name)
         {
             try

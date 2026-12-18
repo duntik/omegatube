@@ -909,8 +909,8 @@ namespace OmegaTube.Ui
                 if (item != null)
                 {
                     // A preview playing: the full player carries on from where it is (the preview stops first).
-                    long from = hero?.TakeVideoPosition(item.Id) ?? -1;
-                    App.Play(item, from);
+                    App.PressCard(item, () => App.Play(item, hero?.TakeVideoPosition(item.Id) ?? -1),
+                                  () => Feed?.RefreshProgress());
                 }
                 return true;
             }
