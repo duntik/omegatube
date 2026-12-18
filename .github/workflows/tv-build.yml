@@ -1,0 +1,34 @@
+name: TV build (fork)
+
+# Fork only, never part of a pull request: each push to the tv branch builds the .tpk and
+# publishes it in this fork's "tv" pre-release, where it can be downloaded without a token.
+on:
+  push:
+    branches: [tv]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tpk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Fetch third-party sources
+        run: scripts/fetch-deps.sh
+      - name: Build core (TV toolchain) + app
+        run: OMEGA_NO_SIGN=1 scripts/build-app.sh
+      - name: Rename
+        run: cp app/OmegaTube/bin/Release/tizen60/*.tpk OmegaTube-tv.tpk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tv
+          name: TV test build
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          body: "Test build of the tv branch (${{ github.sha }}). Not a release."
+          files: OmegaTube-tv.tpk
