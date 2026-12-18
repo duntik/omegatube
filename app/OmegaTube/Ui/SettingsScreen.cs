@@ -318,6 +318,8 @@ namespace OmegaTube.Ui
                          () => P.MusicDetect, v => P.MusicDetect = v));
             l.Add(Choice(T("Skip with ◀ ▶"), T("Fast forward / rewind with the remote"),
                          () => $"{P.SeekStepSeconds} s", d => P.SeekStepSeconds = Cycle(SeekSteps, P.SeekStepSeconds, d)));
+            l.Add(Toggle(T("Seek preview"), T("Shows a still of the video above the bar while seeking"),
+                         () => P.SeekPreview, v => P.SeekPreview = v));
             l.Add(Choice(T("Hide controls after"), T("Delay before the playback bar disappears"),
                          () => $"{P.OsdTimeoutSeconds} s", d => P.OsdTimeoutSeconds = Math.Max(2, Math.Min(15, P.OsdTimeoutSeconds + d))));
             l.Add(Toggle(T("Clock"), T("Time shown with the controls"), () => P.ShowClock, v => P.ShowClock = v));

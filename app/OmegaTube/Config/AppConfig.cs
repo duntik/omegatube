@@ -35,6 +35,7 @@ namespace OmegaTube.Config
         public int OsdTimeoutSeconds = 4;   // control bar auto-hide
         public bool ShowClock = true;       // wall clock in the control bar
         public bool ShowStats = false;      // technical overlay (buffer, bitrate, stalls)
+        public bool SeekPreview = true;     // a still of the target above the seek bar while seeking
         public int MaxHeight = 1080;
         // Video codec preference for the core ("avc1" H.264, "vp9", "av01" AV1). Above 1080p YouTube has no H.264.
         public string Codecs = "avc1,vp9";
@@ -302,6 +303,7 @@ namespace OmegaTube.Config
                 Player.OsdTimeoutSeconds = Math.Max(1, (int)Json.Num(p, "osdTimeoutSeconds", Player.OsdTimeoutSeconds));
                 Player.ShowClock = Json.Bool(p, "showClock", Player.ShowClock);
                 Player.ShowStats = Json.Bool(p, "showStats", Player.ShowStats);
+                Player.SeekPreview = Json.Bool(p, "seekPreview", Player.SeekPreview);
                 Player.MaxHeight = (int)Json.Num(p, "maxHeight", Player.MaxHeight);
                 Player.Codecs = Json.Str(p, "codecs", Player.Codecs);
                 Player.Autoplay = Json.Bool(p, "autoplay", Player.Autoplay);
@@ -360,6 +362,7 @@ namespace OmegaTube.Config
                     ["osdTimeoutSeconds"] = Player.OsdTimeoutSeconds,
                     ["showClock"] = Player.ShowClock,
                     ["showStats"] = Player.ShowStats,
+                    ["seekPreview"] = Player.SeekPreview,
                     ["maxHeight"] = Player.MaxHeight,
                     ["codecs"] = Player.Codecs,
                     ["autoplay"] = Player.Autoplay,

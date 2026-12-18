@@ -101,6 +101,15 @@ namespace OmegaTube.Data
         public string Text;
     }
 
+    // YouTube's stills of a video for its seek bar: Count frames of Width x Height, one every IntervalMs, Cols x Rows
+    // to a sheet image (row-major; the last sheet is cut to the frames it holds). Url has "$M" for the sheet number.
+    public class Storyboard
+    {
+        public string Url = "";
+        public int Width, Height, Count, Cols, Rows;
+        public long IntervalMs;
+    }
+
     // What the core resolved for the playing video: formats, audio languages, subtitles, details.
     public class PlaybackInfo
     {
@@ -112,6 +121,7 @@ namespace OmegaTube.Data
         public string AudioTrack = "";                                    // playing track id
         public List<CaptionTrack> Captions = new List<CaptionTrack>();
         public Dictionary<string, string> Translations = new Dictionary<string, string>();  // code -> name
+        public Storyboard Storyboard;                                     // null: no seek preview
     }
 
     // Watch-page details and the account's state for the playing video.
@@ -624,6 +634,16 @@ namespace OmegaTube.Data
             foreach (object o in Json.Arr(root, "translations") ?? new List<object>())
             {
                 info.Translations[Json.Str(o, "code")] = Json.Str(o, "name");
+            }
+            object sb = Json.Obj(root, "storyboard");
+            if (sb != null)
+            {
+                info.Storyboard = new Storyboard
+                {
+                    Url = Json.Str(sb, "url"), Width = (int)Json.Num(sb, "width"), Height = (int)Json.Num(sb, "height"),
+                    Count = (int)Json.Num(sb, "count"), Cols = (int)Json.Num(sb, "cols"), Rows = (int)Json.Num(sb, "rows"),
+                    IntervalMs = (long)Json.Num(sb, "interval"),
+                };
             }
             return info;
         }

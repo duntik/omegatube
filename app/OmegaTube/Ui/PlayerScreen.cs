@@ -22,8 +22,9 @@ namespace OmegaTube.Ui
     //    OK jumps there) / suggestions / description and
     //    comments (WatchSection) (Up and Down move between them); the rows below the screen slide the whole block up;
     //  - subtitles are drawn by the app (YouTube json3 tracks), above the controls while they are shown;
-    //  - holding ◀ ▶ seeks faster the longer it is held (see SeekStep); the chapters (YouTube's markers) cut the
-    //    seek bar, the one under the playhead is named next to the time, and ⏮ ⏭ on the remote jump between them;
+    //  - holding ◀ ▶ seeks faster the longer it is held (see SeekStep), with a still of the target above the bar
+    //    (SeekPreview); the chapters (YouTube's markers) cut the seek bar, the one under the playhead is named next
+    //    to the time, and ⏮ ⏭ on the remote jump between them;
     //  - at the end: next in the playlist, (autoplay) the first suggestion after a short countdown, or the
     //    controls stay up on the finished video.
     public class PlayerScreen : Screen
@@ -90,6 +91,7 @@ namespace OmegaTube.Ui
         private readonly View spinner;
         private readonly Animation spin;
         private readonly View track, progressFill, playhead;
+        private readonly SeekPreview seekPreview;
         private readonly StallRing headRing, stripRing;   // buffering mark: round the playhead, or on the thin strip
         private readonly View strip, stripFill;           // slides up from below the screen while stalled and the controls are hidden
         private readonly View stripDot;
@@ -292,6 +294,8 @@ namespace OmegaTube.Ui
             chapterLabel.Position = new Position(ProgressX + 400, TrackY + 22);
             chapterLabel.HorizontalAlignment = HorizontalAlignment.Center;
             chrome.Add(chapterLabel);
+            seekPreview = new SeekPreview();   // over the title and the actions while seeking
+            chrome.Add(seekPreview);
 
             int x = ProgressX;
             AddButton(Action.Restart, "restart", ref x);
@@ -505,6 +509,7 @@ namespace OmegaTube.Ui
             }
             info = YouTube.Playback(player);
             live = info.Live;
+            seekPreview.SetStoryboard(info.Storyboard);
             if (item.IsList && info.Title.Length > 0)
             {
                 titleLabel.Text = info.Title;   // the card showed the list's name
@@ -962,6 +967,7 @@ namespace OmegaTube.Ui
             headRing.Spin(false);
             stripRing.Spin(false);
             stripSlide?.Stop();
+            seekPreview.Release();
             SavePosition();
             Release(player);
             player = IntPtr.Zero;
@@ -1248,10 +1254,25 @@ namespace OmegaTube.Ui
             durationLabel.Text = Format(stats.DurationMs);
             int chapter = ChapterAt(pos);
             chapterLabel.Text = chapter >= 0 ? chapters[chapter].Title : "";
+            UpdateSeekPreview();
             if (focus == Focus.Buttons)
             {
                 UpdateTooltip();
             }
+        }
+
+        // While a seek is pending: the still of its target above the bar, over the target but kept within the bar.
+        private void UpdateSeekPreview()
+        {
+            if (pendingSeekMs < 0 || !App.Config.Player.SeekPreview)
+            {
+                seekPreview.End();
+                return;
+            }
+            float half = seekPreview.SizeWidth / 2;
+            float x = ProgressX + (float)(ProgressWidth * PlayedFraction());
+            seekPreview.Position = new Position(Math.Max(ProgressX + half, Math.Min(ProgressX + ProgressWidth - half, x)), TrackY - 20);
+            seekPreview.ShowAt(pendingSeekMs);
         }
 
         // ---------------------------------------------------------------- subtitles
@@ -1699,6 +1720,7 @@ namespace OmegaTube.Ui
         {
             focus = Focus.Hidden;
             chrome.Hide();
+            seekPreview.End();
             chrome.PositionY = 0;
             UpdateStall();
             tooltip.Hide();
@@ -2515,6 +2537,7 @@ namespace OmegaTube.Ui
                 return;
             }
             noSkipUntil = DateTime.Now.AddSeconds(1.5);
+            seekPreview.End();
             IntPtr p = player;
             if (p != IntPtr.Zero)
             {

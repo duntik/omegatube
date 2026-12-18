@@ -281,6 +281,11 @@ omega_player* omega_player_create_youtube(void* window, int width, int height, c
                 for (const auto& t : info.translations) translations.push_back({{"code", t.first}, {"name", t.second}});
                 p->formats["captions"] = captions;
                 p->formats["translations"] = translations;
+                const omega::yt::Storyboard& sb = info.storyboard;
+                if (!sb.url.empty())
+                    p->formats["storyboard"] = {{"url", sb.url}, {"width", sb.width}, {"height", sb.height},
+                                                {"count", sb.count}, {"cols", sb.cols}, {"rows", sb.rows},
+                                                {"interval", sb.interval_ms}};
                 return p;
             }
             if (stream_refused) break;  // not the codec: the other formats of this client would be refused too

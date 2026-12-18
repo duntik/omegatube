@@ -86,6 +86,15 @@ struct CaptionCue {
     std::string text;
 };
 
+// YouTube's stills of a video for its seek bar (storyboard): `count` frames of width x height, one every interval_ms,
+// cols x rows to a sheet image (row-major; the last sheet is cut to the frames it holds). url: a sheet, with "$M"
+// where its number goes. Empty url: the video has none.
+struct Storyboard {
+    std::string url;
+    int width = 0, height = 0, count = 0, cols = 0, rows = 0;
+    int64_t interval_ms = 0;
+};
+
 struct VideoInfo {
     std::string id, title, author;
     std::string description, views;  // views: raw count
@@ -98,6 +107,7 @@ struct VideoInfo {
     std::vector<CaptionTrack> captions;
     // Languages a translatable caption track can be machine-translated to: (code, name).
     std::vector<std::pair<std::string, std::string>> translations;
+    Storyboard storyboard;  // the seek preview's frames
 };
 
 // A chapter of the video (YouTube's own markers: the creator's from the description, or automatic ones).
