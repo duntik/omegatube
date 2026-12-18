@@ -170,7 +170,7 @@ namespace OmegaTube.Ui
                     else if (key == "Return" && results.FocusedItem != null)
                     {
                         Data.VideoItem item = results.FocusedItem;
-                        App.PressCard(item, () => App.Play(item), results.RefreshProgress);
+                        App.PressCard(item, () => App.Play(item), CardsChanged);
                     }
                     break;
             }
@@ -286,6 +286,20 @@ namespace OmegaTube.Ui
             addButton.Show();
             zone = Zone.Keyboard;
             UiGuard.Fire("SearchScreen.LoadResults", LoadResults);
+        }
+
+        // The menu of a result marked it watched or blocked its channel: the bars are redrawn and the channel's
+        // videos taken out (the results keep the watched ones, see FeedFilter).
+        private void CardsChanged()
+        {
+            results.RefreshProgress();
+            results.Drop(Data.FeedFilter.Blocked);
+            if (results.Count == 0)
+            {
+                zone = Zone.Keyboard;
+                keyboard.FocusActionRow();
+            }
+            UpdateFocus();
         }
 
         private async Task LoadResults()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using OmegaTube.Config;
 using OmegaTube.Data;
 using Tizen.NUI;
 using Tizen.NUI.BaseComponents;
@@ -9,19 +10,19 @@ using static OmegaTube.I18n;
 namespace OmegaTube.Ui
 {
     // What a video card offers besides playing, opened by holding OK on it (App.PressCard): play from the start,
-    // go to the channel, save to a playlist, mark as watched / unwatched (on this TV: the bar and the resume point).
-    // Back closes it.
+    // go to the channel, save to a playlist, mark as watched / unwatched (on this TV: the bar and the resume point),
+    // block / unblock the channel (its videos leave the feeds, see FeedFilter). Back closes it.
     public class VideoMenu : View, IModal
     {
         private const int ListW = 820;
 
         private readonly App app;
         private readonly VideoItem video;
-        private readonly Action changed;   // the watched state changed: the screen redraws its progress bars
+        private readonly Action changed;   // the watched state changed or the channel is blocked: the screen redraws
         private readonly ListPanel list;
-        private readonly TextLabel note;   // "Opening the channel…" while its details load
+        private readonly TextLabel note;   // what the menu waits for: the video's details ("Opening the channel…")
         private readonly List<Action> actions = new List<Action>();
-        private int channelLine = -1;   // "Go to channel" stays open (busy) until the details come
+        private int channelLine = -1, blockLine = -1;   // these stay open (busy) until the video's details come
         private bool busy, closed;
 
         public event Action Closed;
@@ -47,13 +48,23 @@ namespace OmegaTube.Ui
                 Offer(items, T("Go to channel"), "person", () => UiGuard.Fire("VideoMenu.channel", OpenChannel));
             }
             Offer(items, T("Save to…"), "playlist_add", () => app.SaveToPlaylist(video, app.Toast));
-            if (Watched())
+            if (FeedFilter.Watched(video))
             {
                 Offer(items, T("Mark as unwatched"), "history", () => SetWatched(false));
             }
             else
             {
                 Offer(items, T("Mark as watched"), "check", () => SetWatched(true));
+            }
+            BlockedChannel blocked = FeedFilter.Find(video.ChannelId, video.Channel);
+            if (blocked != null)
+            {
+                Offer(items, T("Unblock channel"), "block", () => Unblock(blocked));
+            }
+            else
+            {
+                blockLine = items.Count;
+                Offer(items, T("Block channel"), "block", () => UiGuard.Fire("VideoMenu.block", Block));
             }
 
             list = new ListPanel();
@@ -75,8 +86,6 @@ namespace OmegaTube.Ui
             actions.Add(action);
         }
 
-        private bool Watched() => Math.Max(LocalStore.Progress(video.Id), video.WatchedPercent / 100.0) >= 0.95;
-
         private void SetWatched(bool watched)
         {
             if (watched)
@@ -92,7 +101,8 @@ namespace OmegaTube.Ui
             changed?.Invoke();
         }
 
-        // Feed cards do not carry the channel id: the video's details have it (the player's own request).
+        // Through the video's details (the player's own request), even when the card has the channel id: they also
+        // say whether the account is subscribed, which the channel page does not.
         private async Task OpenChannel()
         {
             busy = true;
@@ -110,6 +120,48 @@ namespace OmegaTube.Ui
             }
             string name = d.Channel.Length > 0 ? d.Channel : video.Channel;
             app.Push(new ChannelScreen(app, d.ChannelId, name, d.ChannelAvatar, d.Subscribed));
+        }
+
+        // Its videos leave the feeds: the screen's own at once (changed), Home's others when next shown. A card
+        // without the channel id (mixes, YouTube Music) waits for the video's details.
+        private async Task Block()
+        {
+            string id = video.ChannelId, name = video.Channel;
+            if (id.Length == 0)
+            {
+                busy = true;
+                note.Text = T("Loading…");
+                VideoDetails d = await YouTube.Details(video.Id);
+                if (closed)
+                {
+                    return;   // Back while it loaded
+                }
+                id = d.Error == null ? d.ChannelId : "";
+                name = d.Channel.Length > 0 ? d.Channel : name;
+            }
+            Close();
+            if (id.Length == 0)
+            {
+                app.Toast(T("Channel unavailable"));
+                return;
+            }
+            BlockedChannel channel = FeedFilter.Find(id, name);
+            if (channel == null)
+            {
+                channel = new BlockedChannel { Id = id, Name = name.Length > 0 ? name : id };
+                app.Config.BlockedChannels.Add(channel);
+                app.Config.Save();
+            }
+            changed?.Invoke();
+            app.Toast(T("Channel blocked: {0}", channel.Name));
+        }
+
+        private void Unblock(BlockedChannel channel)
+        {
+            app.Config.BlockedChannels.Remove(channel);
+            app.Config.Save();
+            app.Home.InvalidateFeeds();   // its videos come back as the feeds reload
+            app.Toast(T("Channel unblocked: {0}", channel.Name));
         }
 
         // ---------------------------------------------------------------- IModal
@@ -135,7 +187,7 @@ namespace OmegaTube.Ui
                     break;
                 case "Return":
                     Action action = actions[list.Index];
-                    if (list.Index != channelLine)
+                    if (list.Index != channelLine && list.Index != blockLine)
                     {
                         Close();   // first: "Save to…" opens a modal of its own
                     }

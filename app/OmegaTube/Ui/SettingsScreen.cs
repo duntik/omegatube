@@ -139,6 +139,7 @@ namespace OmegaTube.Ui
             AddCategory(T("Subtitles and audio"), "subtitles", T("Languages and appearance of subtitles"), BuildCaptions, true);
             AddCategory("SponsorBlock", "shield", T("Skipping sponsors and other segments reported by the community"), BuildSponsorBlock);
             AddCategory(T("Menu"), "view_list", T("Sidebar sections (add some from Search)"), BuildMenu);
+            AddCategory(T("Filters"), "block", T("Watched videos and blocked channels left out of the feeds"), BuildFilters);
             AddCategory(T("Interface"), "palette", T("The look of the app, and interface plugins"), BuildInterface);
             AddCategory(T("General"), "language", T("App language, content language and updates"), BuildGeneral);
             aboutCategory = categories.Count;
@@ -389,6 +390,46 @@ namespace OmegaTube.Ui
                     Activate = () => moving = moving == h ? null : h,
                 });
             }
+        }
+
+        // Hide watched videos, and the channels blocked from a video's menu: OK on one unblocks it (asked first).
+        private void BuildFilters(List<Row> l)
+        {
+            l.Add(Toggle(T("Hide watched videos"),
+                         T("Hidden from Home, Subscriptions, sections and suggestions once watched to the end"),
+                         () => App.Config.HideWatched,
+                         v =>
+                         {
+                             App.Config.HideWatched = v;
+                             App.Home.InvalidateFeeds();
+                         }));
+            bool first = true;
+            foreach (BlockedChannel channel in App.Config.BlockedChannels)
+            {
+                BlockedChannel b = channel;
+                Row r = new Row { Title = b.Name, Value = () => T("Unblock"), Activate = () => AskUnblock(b) };
+                r.Section = first ? T("Blocked channels") : null;
+                first = false;
+                l.Add(r);
+            }
+            if (first)
+            {
+                l.Add(new Row { Title = T("No blocked channels"), Hint = T("Hold OK on a video and choose “Block channel”"),
+                                Section = T("Blocked channels") });
+            }
+        }
+
+        private void AskUnblock(BlockedChannel channel)
+        {
+            App.Confirm(T("Unblock {0}?", channel.Name), () => UiGuard.Run("SettingsScreen.Unblock", () =>
+            {
+                App.Config.BlockedChannels.Remove(channel);
+                Save();
+                App.Home.InvalidateFeeds();   // its videos come back as the feeds reload
+                BuildRows();
+                index = Clamp(index, rows.Count);
+                Refresh();
+            }));
         }
 
         // ---------------------------------------------------------------- interface and plugins

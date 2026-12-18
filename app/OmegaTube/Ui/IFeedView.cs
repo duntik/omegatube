@@ -13,6 +13,7 @@ namespace OmegaTube.Ui
         void SetFocused(bool value);
         bool Move(string key);
         void RefreshProgress();
+        void Drop(System.Predicate<VideoItem> hidden);   // takes these videos out (FeedFilter)
         void Refresh();
         void Wake();   // shown again: resume filling its cards
     }

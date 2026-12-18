@@ -50,6 +50,7 @@ namespace OmegaTube
                 // Managed first: the UI language for the report screen if the core does not load.
                 Config = AppConfig.Load(DirectoryInfo.Data);
                 Ui.KeyLayouts.Config = Config;
+                FeedFilter.Config = Config;
                 Plugins.PluginStore.Init(DirectoryInfo.Data);
                 if (Plugins.PluginStore.LastStartFailed(out string failedPlugin) && failedPlugin == Config.UiStyle)
                 {
@@ -332,7 +333,8 @@ namespace OmegaTube
         // OK on a video card: a tap plays it (play), held opens its menu (VideoMenu); playlists and mixes have no
         // menu and play at once. The remote sends one press and one release however long OK is down, so the
         // release decides (HandleKey), and the menu opens as soon as HoldMs has passed. changed: the menu changed
-        // the watched state (the screen redraws its bars). channel: offer "Go to channel".
+        // the watched state or blocked the channel (the screen redraws its bars, a feed that leaves such videos out
+        // takes them out). channel: offer "Go to channel".
         public void PressCard(VideoItem item, Action play, Action changed, bool channel = true)
         {
             if (item.IsList)

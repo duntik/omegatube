@@ -25,6 +25,7 @@ namespace OmegaTube.Ui
             public Func<string, Task<FeedPage>> Loader;   // null: nothing to show (signed out) or a hosted screen
             public bool Shelves;                          // rows by topic (Home) instead of a grid
             public bool RefreshOnOpen;                    // new content each time it is opened (recommendations)
+            public bool Filtered;                         // browsing feed: blocked channels and watched videos left out (FeedFilter)
             public Func<Screen> Embed;                    // a screen shown beside the rail
         }
 
@@ -173,7 +174,7 @@ namespace OmegaTube.Ui
                     playlistsStale = playlistsStale && sections[current].Key != "playlists";
                     ShowSection(current);
                 }
-                Feed?.RefreshProgress();
+                CardsChanged();   // a video watched to the end, a channel blocked on another screen
                 shown?.OnShow();
             }
             RefreshAvatar();
@@ -233,6 +234,7 @@ namespace OmegaTube.Ui
                 new Section
                 {
                     Key = "home", Title = T("Home"), Icon = "home", CacheKey = "home-shelves", Shelves = true, RefreshOnOpen = true,
+                    Filtered = true,
                     Loader = signedIn ? (Func<string, Task<FeedPage>>)(c => YouTube.Browse("FEwhat_to_watch", c)) : null,
                     EmptyText = T("Sign in to your account (Account menu) to see your recommendations, or use Search and the menu sections."),
                 },
@@ -240,7 +242,7 @@ namespace OmegaTube.Ui
                 new Section
                 {
                     Key = "subscriptions", Title = T("Subscriptions"), Icon = "subscriptions", CacheKey = "subscriptions",
-                    RefreshOnOpen = true,
+                    RefreshOnOpen = true, Filtered = true,
                     Loader = signedIn ? (Func<string, Task<FeedPage>>)(c => YouTube.Browse("FEsubscriptions", c)) : null,
                     EmptyText = T("Sign in to your account (Account menu) to see the videos of your subscriptions."),
                 },
@@ -278,9 +280,16 @@ namespace OmegaTube.Ui
                 bool music = row.Icon == "music";   // a music section: its videos open in the music player
                 list.Add(new Section
                 {
-                    Key = "search:" + query, Title = row.Title, Icon = row.Icon, CacheKey = "search:" + query,
+                    Key = "search:" + query, Title = row.Title, Icon = row.Icon, CacheKey = "search:" + query, Filtered = true,
                     Loader = music ? (Func<string, Task<FeedPage>>)(c => MusicSearch(query, c)) : c => YouTube.Search(query, c),
                 });
+            }
+            foreach (Section s in list)
+            {
+                if (s.Filtered && s.Loader != null)
+                {
+                    s.Loader = FeedFilter.Wrap(s.Loader, true);
+                }
             }
             list.Add(new Section { Key = "account", Title = T("Account"), Icon = "set_account", Embed = () => new AccountScreen(App) });
             list.Add(new Section { Key = "settings", Title = T("Settings"), Icon = "settings", Embed = () => new SettingsScreen(App) });
@@ -340,6 +349,31 @@ namespace OmegaTube.Ui
         public void InvalidatePlaylists()
         {
             playlistsStale = true;
+        }
+
+        // A channel unblocked or "Hide watched videos" changed: the filtered feeds reload when next on display (what
+        // they left out comes back).
+        public void InvalidateFeeds()
+        {
+            foreach (Section s in sections)
+            {
+                if (s.Filtered)
+                {
+                    loadedAt.Remove(s.Key);
+                }
+            }
+        }
+
+        // A video was watched, or a card's menu marked it so or blocked its channel: the bars are redrawn, and a feed
+        // that leaves such videos out takes them out now.
+        private void CardsChanged()
+        {
+            Feed?.RefreshProgress();
+            if (Feed != null && sections[current].Filtered)
+            {
+                Feed.Drop(v => FeedFilter.Hidden(v, true));
+                UpdateFocus();
+            }
         }
 
         // Returns false when the sections are unchanged (nothing rebuilt).
@@ -466,7 +500,7 @@ namespace OmegaTube.Ui
             UpdateHero();
             if (built)
             {
-                Feed.RefreshProgress();
+                CardsChanged();   // a video watched or a channel blocked since it was last on display
                 if (s.RefreshOnOpen || !loadedAt.TryGetValue(s.Key, out DateTime at) || DateTime.Now - at > StaleAfter)
                 {
                     loadedAt[s.Key] = DateTime.Now;
@@ -909,8 +943,7 @@ namespace OmegaTube.Ui
                 if (item != null)
                 {
                     // A preview playing: the full player carries on from where it is (the preview stops first).
-                    App.PressCard(item, () => App.Play(item, hero?.TakeVideoPosition(item.Id) ?? -1),
-                                  () => Feed?.RefreshProgress());
+                    App.PressCard(item, () => App.Play(item, hero?.TakeVideoPosition(item.Id) ?? -1), CardsChanged);
                 }
                 return true;
             }

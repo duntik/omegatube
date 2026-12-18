@@ -75,8 +75,9 @@ int main(int argc, char** argv) {
             return 1;
         }
         for (const auto& it : feed.items)
-            printf("%s | %s | %s | %s | %s | %s%s%s\n", it.video_id.c_str(), it.title.c_str(), it.channel.c_str(),
-                   it.duration.c_str(), std::to_string(omega::yt::view_count(it.views_text)).c_str(), it.published.c_str(),
+            printf("%s | %s | %s (%s) | %s | %s | %s%s%s\n", it.video_id.c_str(), it.title.c_str(), it.channel.c_str(),
+                   it.channel_id.c_str(), it.duration.c_str(),
+                   std::to_string(omega::yt::view_count(it.views_text)).c_str(), it.published.c_str(),
                    it.playlist_id.empty() ? "" : (" | " + it.kind + " ").c_str(), it.playlist_id.c_str());
         printf("%zu items, continuation %s\n", feed.items.size(), feed.continuation.empty() ? "none" : "yes");
         std::vector<std::string> sugg;
@@ -98,8 +99,9 @@ int main(int argc, char** argv) {
             return 1;
         }
         for (const auto& it : feed.items)
-            printf("%s | %s | %s | %s | %s | %s%s%s\n", it.video_id.c_str(), it.title.c_str(), it.channel.c_str(),
-                   it.duration.c_str(), std::to_string(omega::yt::view_count(it.views_text)).c_str(), it.published.c_str(),
+            printf("%s | %s | %s (%s) | %s | %s | %s%s%s\n", it.video_id.c_str(), it.title.c_str(), it.channel.c_str(),
+                   it.channel_id.c_str(), it.duration.c_str(),
+                   std::to_string(omega::yt::view_count(it.views_text)).c_str(), it.published.c_str(),
                    it.playlist_id.empty() ? "" : (" | " + it.kind + " ").c_str(), it.playlist_id.c_str());
         printf("%zu related%s\n", feed.items.size(), token.empty() ? " (anonymous)" : " (account)");
         return 0;

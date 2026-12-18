@@ -57,9 +57,9 @@ namespace OmegaTube.Data
             {
                 items.Add(new Dictionary<string, object>
                 {
-                    ["id"] = v.Id, ["title"] = v.Title, ["channel"] = v.Channel, ["duration"] = v.Duration,
-                    ["views"] = v.Views, ["published"] = v.Published, ["thumbnail"] = v.Thumbnail, ["live"] = v.Live,
-                    ["watched"] = v.WatchedPercent, ["playlistId"] = v.PlaylistId, ["kind"] = v.Kind,
+                    ["id"] = v.Id, ["title"] = v.Title, ["channel"] = v.Channel, ["channelId"] = v.ChannelId,
+                    ["duration"] = v.Duration, ["views"] = v.Views, ["published"] = v.Published, ["thumbnail"] = v.Thumbnail,
+                    ["live"] = v.Live, ["watched"] = v.WatchedPercent, ["playlistId"] = v.PlaylistId, ["kind"] = v.Kind,
                     ["music"] = v.Music,
                 });
             }

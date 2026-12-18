@@ -61,6 +61,13 @@ namespace OmegaTube.Config
 
     public enum SkipMode { Auto, Manual, Off }
 
+    // A channel whose videos the feeds leave out ("Block channel" in a video's menu, see Data.FeedFilter). The name
+    // is shown in Settings, and recognises the channel on cards that come without its id.
+    public class BlockedChannel
+    {
+        public string Id = "", Name = "";
+    }
+
     // Languages offered for subtitles / dubbed audio (French names), by ISO 639-1 code.
     public static class Languages
     {
@@ -124,6 +131,8 @@ namespace OmegaTube.Config
         public string Language = "en";   // InnerTube hl
         public string Region = "US";     // InnerTube gl
         public bool CheckUpdates = true;
+        public bool HideWatched = false;  // recommendations, subscriptions and sections leave out the videos watched to the end
+        public List<BlockedChannel> BlockedChannels = new List<BlockedChannel>();
         public bool SponsorBlockEnabled = true;
         public Dictionary<string, SkipMode> SkipModes = new Dictionary<string, SkipMode>();
 
@@ -262,6 +271,15 @@ namespace OmegaTube.Config
             Language = Json.Str(root, "language", Language);
             Region = Json.Str(root, "region", Region);
             CheckUpdates = Json.Bool(root, "checkUpdates", CheckUpdates);
+            HideWatched = Json.Bool(root, "hideWatched", HideWatched);
+            foreach (object b in Json.Arr(root, "blockedChannels") ?? new List<object>())
+            {
+                var channel = new BlockedChannel { Id = Json.Str(b, "id"), Name = Json.Str(b, "name") };
+                if (channel.Id.Length > 0 || channel.Name.Length > 0)
+                {
+                    BlockedChannels.Add(channel);
+                }
+            }
             object sb = Json.Obj(root, "sponsorBlock");
             if (sb != null)
             {
@@ -307,6 +325,11 @@ namespace OmegaTube.Config
                     ["type"] = "search", ["title"] = r.Title, ["query"] = r.Query, ["icon"] = r.Icon, ["visible"] = r.Visible,
                 });
             }
+            var blocked = new List<object>();
+            foreach (BlockedChannel b in BlockedChannels)
+            {
+                blocked.Add(new Dictionary<string, object> { ["id"] = b.Id, ["name"] = b.Name });
+            }
             var cats = new Dictionary<string, object>();
             foreach (SponsorCategory c in SponsorCategory.All)
             {
@@ -324,6 +347,8 @@ namespace OmegaTube.Config
                 ["language"] = Language,
                 ["region"] = Region,
                 ["checkUpdates"] = CheckUpdates,
+                ["hideWatched"] = HideWatched,
+                ["blockedChannels"] = blocked,
                 ["homeRows"] = rows,
                 ["sponsorBlock"] = new Dictionary<string, object> { ["enabled"] = SponsorBlockEnabled, ["categories"] = cats },
                 ["player"] = new Dictionary<string, object>

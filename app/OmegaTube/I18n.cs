@@ -456,6 +456,19 @@ namespace OmegaTube
             ["Opening the channel…"] = "Ouverture de la chaîne…",
             ["Mark as watched"] = "Marquer comme regardée",
             ["Mark as unwatched"] = "Marquer comme non regardée",
+            ["Block channel"] = "Bloquer la chaîne",
+            ["Unblock channel"] = "Débloquer la chaîne",
+            ["Channel blocked: {0}"] = "Chaîne bloquée : {0}",
+            ["Channel unblocked: {0}"] = "Chaîne débloquée : {0}",
+            ["Filters"] = "Filtres",
+            ["Watched videos and blocked channels left out of the feeds"] = "Vidéos regardées et chaînes bloquées retirées des flux",
+            ["Hide watched videos"] = "Masquer les vidéos regardées",
+            ["Hidden from Home, Subscriptions, sections and suggestions once watched to the end"] = "Absentes de l'accueil, des abonnements, des sections et des suggestions une fois vues",
+            ["Blocked channels"] = "Chaînes bloquées",
+            ["Unblock"] = "Débloquer",
+            ["Unblock {0}?"] = "Débloquer {0} ?",
+            ["No blocked channels"] = "Aucune chaîne bloquée",
+            ["Hold OK on a video and choose “Block channel”"] = "Maintenez OK sur une vidéo et choisissez « Bloquer la chaîne »",
         };
 
         private static readonly Dictionary<string, string> Es = new Dictionary<string, string>
@@ -872,6 +885,19 @@ namespace OmegaTube
             ["Opening the channel…"] = "Abriendo el canal…",
             ["Mark as watched"] = "Marcar como visto",
             ["Mark as unwatched"] = "Marcar como no visto",
+            ["Block channel"] = "Bloquear canal",
+            ["Unblock channel"] = "Desbloquear canal",
+            ["Channel blocked: {0}"] = "Canal bloqueado: {0}",
+            ["Channel unblocked: {0}"] = "Canal desbloqueado: {0}",
+            ["Filters"] = "Filtros",
+            ["Watched videos and blocked channels left out of the feeds"] = "Vídeos vistos y canales bloqueados que no aparecen en las listas",
+            ["Hide watched videos"] = "Ocultar vídeos vistos",
+            ["Hidden from Home, Subscriptions, sections and suggestions once watched to the end"] = "No aparecen en Inicio, Suscripciones, secciones ni sugerencias una vez vistos",
+            ["Blocked channels"] = "Canales bloqueados",
+            ["Unblock"] = "Desbloquear",
+            ["Unblock {0}?"] = "¿Desbloquear {0}?",
+            ["No blocked channels"] = "Ningún canal bloqueado",
+            ["Hold OK on a video and choose “Block channel”"] = "Mantén OK sobre un vídeo y elige «Bloquear canal»",
         };
 		
 		    private static readonly Dictionary<string, string> Cs = new Dictionary<string, string>
@@ -1288,6 +1314,19 @@ namespace OmegaTube
             ["Opening the channel…"] = "Otevírám kanál…",
             ["Mark as watched"] = "Označit jako zhlédnuté",
             ["Mark as unwatched"] = "Označit jako nezhlédnuté",
+            ["Block channel"] = "Zablokovat kanál",
+            ["Unblock channel"] = "Odblokovat kanál",
+            ["Channel blocked: {0}"] = "Kanál zablokován: {0}",
+            ["Channel unblocked: {0}"] = "Kanál odblokován: {0}",
+            ["Filters"] = "Filtry",
+            ["Watched videos and blocked channels left out of the feeds"] = "Zhlédnutá videa a zablokované kanály vynechané z přehledů",
+            ["Hide watched videos"] = "Skrýt zhlédnutá videa",
+            ["Hidden from Home, Subscriptions, sections and suggestions once watched to the end"] = "Videa zhlédnutá do konce zmizí z Domů, Odběrů, sekcí a doporučení",
+            ["Blocked channels"] = "Zablokované kanály",
+            ["Unblock"] = "Odblokovat",
+            ["Unblock {0}?"] = "Odblokovat {0}?",
+            ["No blocked channels"] = "Žádné zablokované kanály",
+            ["Hold OK on a video and choose “Block channel”"] = "Podržte OK na videu a zvolte „Zablokovat kanál“",
         };
         
 		    private static readonly Dictionary<string, string> Ru = new Dictionary<string, string>
@@ -1668,6 +1707,19 @@ namespace OmegaTube
             ["Opening the channel…"] = "Открытие канала…",
             ["Mark as watched"] = "Отметить как просмотренное",
             ["Mark as unwatched"] = "Отметить как непросмотренное",
+            ["Block channel"] = "Заблокировать канал",
+            ["Unblock channel"] = "Разблокировать канал",
+            ["Channel blocked: {0}"] = "Канал заблокирован: {0}",
+            ["Channel unblocked: {0}"] = "Канал разблокирован: {0}",
+            ["Filters"] = "Фильтры",
+            ["Watched videos and blocked channels left out of the feeds"] = "Просмотренные видео и заблокированные каналы не показываются в лентах",
+            ["Hide watched videos"] = "Скрывать просмотренные видео",
+            ["Hidden from Home, Subscriptions, sections and suggestions once watched to the end"] = "Досмотренные видео не показываются на главной, в подписках, разделах и рекомендациях",
+            ["Blocked channels"] = "Заблокированные каналы",
+            ["Unblock"] = "Разблокировать",
+            ["Unblock {0}?"] = "Разблокировать {0}?",
+            ["No blocked channels"] = "Нет заблокированных каналов",
+            ["Hold OK on a video and choose “Block channel”"] = "Удерживайте OK на видео и выберите «Заблокировать канал»",
         };
     }
 }
