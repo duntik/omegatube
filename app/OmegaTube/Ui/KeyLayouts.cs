@@ -125,7 +125,7 @@ namespace OmegaTube.Ui
         public static readonly Layout English = Latin("en", "English (QWERTY)", null,
             "q w e r t y u i o p", "a s d f g h j k l", "z x c v b n m , . -");
         public static readonly Layout French = Latin("fr", "Français (AZERTY)",
-            Accents("e", "é è ê ë", "a", "à â æ", "c", "ç", "u", "ù û ü", "i", "î ï", "o", "ô œ", "y", "ÿ"),
+            Accents("e", "é è ê ë", "a", "à â æ", "c", "ç", "u", "ù û ü", "i", "î ï", "o", "ô œ", "y", "ÿ", ".", ","),
             "a z e r t y u i o p", "q s d f g h j k l m", "w x c v b n é ' . -");
         public static readonly Layout Spanish = Latin("es", "Español (QWERTY)",
             Accents("a", "á", "e", "é", "i", "í", "o", "ó", "u", "ú ü", "n", "ñ", ".", "¿ ¡ … ! ?"),
@@ -173,7 +173,7 @@ namespace OmegaTube.Ui
             Accents("е", "ё"),
             "й ц у к е н г ш щ з х ъ", "ф ы в а п р о л д ж э", "я ч с м и т ь б ю , . -");
         public static readonly Layout Ukrainian = NonLatin("uk", "Українська (ЙЦУКЕН)", "УК", "абв", CyrillicAccents,
-            Accents("г", "ґ", "'", "ʼ ’"),
+            Accents("г", "ґ", "'", "ʼ ’", ",", "-"),
             "й ц у к е н г ш щ з х ї", "ф і в а п р о л д ж є", "я ч с м и т ь б ю ' , .");
         public static readonly Layout Greek = NonLatin("el", "Ελληνικά", "ΕΛ", "αβγ", GreekAccents, null,
             "; ς ε ρ τ υ θ ι ο π", "α σ δ φ γ η ξ κ λ", "ζ χ ψ ω β ν μ , . -");
@@ -251,11 +251,15 @@ namespace OmegaTube.Ui
             Layout main = Find(config.KeyboardLayout) ?? DefaultFor(config.UiLanguage);
             var list = new List<Layout> { main };
             Layout second = Find(config.KeyboardLayout2);
+            if (second == main)
+            {
+                second = null;   // the app language now gives the main layout the second one's
+            }
             if (second == null && config.KeyboardLayout2 != "none" && main.QwertySecond)
             {
                 second = English;
             }
-            if (second != null && second != main)
+            if (second != null)
             {
                 list.Add(second);
             }
