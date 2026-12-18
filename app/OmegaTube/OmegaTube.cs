@@ -339,9 +339,20 @@ namespace OmegaTube
             UiGuard.Run("key", () => HandleKey(e));
         }
 
+        // A remote key came up. Screens only get key presses; the on-screen keyboard listens here while OK is held
+        // on a letter, to tell a tap from a hold (OK does not repeat while held: one press, then one release).
+        public static event Action<string> KeyReleased;
+
         private void HandleKey(Window.KeyEventArgs e)
         {
-            NativeCore.Log("keyprobe " + e.Key.KeyPressedName + " " + e.Key.State + " t=" + Environment.TickCount);   // TV branch only
+<<<<<<< HEAD
+=======
+            if (e.Key.State == Key.StateType.Up)
+            {
+                KeyReleased?.Invoke(e.Key.KeyPressedName);
+                return;
+            }
+>>>>>>> keyboard-layouts
             if (e.Key.State != Key.StateType.Down || stack.Count == 0 || splash != null)
             {
                 return;
