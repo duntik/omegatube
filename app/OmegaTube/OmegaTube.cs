@@ -345,14 +345,11 @@ namespace OmegaTube
 
         private void HandleKey(Window.KeyEventArgs e)
         {
-<<<<<<< HEAD
-=======
             if (e.Key.State == Key.StateType.Up)
             {
                 KeyReleased?.Invoke(e.Key.KeyPressedName);
                 return;
             }
->>>>>>> keyboard-layouts
             if (e.Key.State != Key.StateType.Down || stack.Count == 0 || splash != null)
             {
                 return;
