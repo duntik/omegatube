@@ -2,6 +2,7 @@
 // Env LOG=<file> writes the core's log there.
 //   ytcheck --get <url>          HTTPS sanity check (prints status + size)
 //   ytcheck --sb <videoId>        SponsorBlock segments
+//   ytcheck --dearrow <videoId>...  DeArrow titles and thumbnail URLs (one batch, as the cards ask)
 //   ytcheck --signin              Google device-flow sign-in, then signed-in home + subscriptions
 //   ytcheck --search <query>     search results + suggestions
 //   ytcheck --captions <videoId> [lang] [tlang]  caption tracks, then the first cues of the `lang` track
@@ -192,6 +193,19 @@ int main(int argc, char** argv) {
         }
         for (const auto& s : segs) printf("%-15s %8.1f -> %8.1f\n", s.category.c_str(), s.start_s, s.end_s);
         printf("%zu segments\n", segs.size());
+        return 0;
+    }
+    if (argc >= 3 && strcmp(argv[1], "--dearrow") == 0) {
+        std::vector<std::string> ids(argv + 2, argv + argc);
+        std::vector<omega::yt::Branding> found;
+        std::string error;
+        if (!omega::yt::dearrow_branding(ids, found, error)) {
+            printf("failed: %s\n", error.c_str());
+            return 1;
+        }
+        for (const auto& b : found)
+            printf("%s | %s | %s\n", b.video_id.c_str(), b.title.empty() ? "(YouTube's title)" : b.title.c_str(),
+                   b.thumbnail.empty() ? "(YouTube's thumbnail)" : b.thumbnail.c_str());
         return 0;
     }
     if (argc >= 4 && (strcmp(argv[1], "--dump-player") == 0 || strcmp(argv[1], "--dump-browse") == 0 ||

@@ -241,7 +241,7 @@ namespace OmegaTube.Ui
             under.PositionY = 1080;
             chrome.Add(under);
 
-            titleLabel = Widgets.Label(item.Title, Theme.Player.TitleSize + 8, Theme.Player.Text, 1600, 62);
+            titleLabel = Widgets.Label(DeArrow.Title(item), Theme.Player.TitleSize + 8, Theme.Player.Text, 1600, 62);
             titleLabel.Position = new Position(ProgressX, TitleY);
             chrome.Add(titleLabel);
             metaLabel = Widgets.Label(MetaLine(), Theme.Player.BodySize + 1, new Color(0.85f, 0.85f, 0.85f, 1f), 1600, 40);
@@ -2368,12 +2368,12 @@ namespace OmegaTube.Ui
                 v.Dispose();
             }
             var thumb = Widgets.Round(new ImageView { Size = new Size(480, 270), Position = new Position(40, 40),
-                                                      BackgroundColor = Theme.Player.Surface, ResourceUrl = next.Thumbnail }, 14);
+                                                      BackgroundColor = Theme.Player.Surface, ResourceUrl = DeArrow.Thumbnail(next) }, 14);
             upNext.Add(thumb);
             var heading = Widgets.Label(T("Up next"), Theme.Player.BodySize, Theme.Player.Accent, 600);
             heading.Position = new Position(560, 44);
             upNext.Add(heading);
-            var title = Widgets.Label(next.Title, Theme.Player.TitleSize, Theme.Player.Text, 580, 100);
+            var title = Widgets.Label(DeArrow.Title(next), Theme.Player.TitleSize, Theme.Player.Text, 580, 100);
             title.MultiLine = true;
             title.Position = new Position(560, 84);
             upNext.Add(title);

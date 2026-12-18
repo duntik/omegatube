@@ -28,9 +28,11 @@ bool is_webp(const std::string& bytes);
 
 // Decodes a still WebP (or the first frame of an animated one) and writes it as a 24-bit BMP at `path`: the TV's
 // image loader draws no WebP, and YouTube serves some stills (chapter thumbnails) only in that format. Images
-// larger than kMaxStillW x kMaxStillH are refused. Never throws.
+// larger than kMaxStillW x kMaxStillH are refused. fit_w x fit_h (both > 0): the picture cut to that shape and
+// scaled to that size instead (a card's thumbnail needs no full-HD file), from up to 1920 x 1920. Never throws.
 constexpr int kMaxStillW = 1280, kMaxStillH = 720;
 
-bool webp_still_to_bmp(const std::string& webp, const std::string& path, std::string& error);
+bool webp_still_to_bmp(const std::string& webp, const std::string& path, std::string& error, int fit_w = 0,
+                       int fit_h = 0);
 
 }  // namespace omega::media

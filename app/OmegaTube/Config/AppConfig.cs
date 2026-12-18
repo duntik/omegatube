@@ -137,6 +137,9 @@ namespace OmegaTube.Config
         public bool SearchHistory = true; // the search screen keeps the recent searches (Data.LocalStore)
         public bool SponsorBlockEnabled = true;
         public Dictionary<string, SkipMode> SkipModes = new Dictionary<string, SkipMode>();
+        // DeArrow (same community as SponsorBlock): its titles / thumbnails in place of clickbait ones on the cards.
+        public bool DeArrowTitles = false;
+        public bool DeArrowThumbnails = false;
 
         public SkipMode ModeFor(string category)
         {
@@ -296,6 +299,9 @@ namespace OmegaTube.Config
                     }
                 }
             }
+            object da = Json.Obj(root, "deArrow");
+            DeArrowTitles = Json.Bool(da, "titles", DeArrowTitles);
+            DeArrowThumbnails = Json.Bool(da, "thumbnails", DeArrowThumbnails);
             object p = Json.Obj(root, "player");
             if (p != null)
             {
@@ -356,6 +362,7 @@ namespace OmegaTube.Config
                 ["searchHistory"] = SearchHistory,
                 ["homeRows"] = rows,
                 ["sponsorBlock"] = new Dictionary<string, object> { ["enabled"] = SponsorBlockEnabled, ["categories"] = cats },
+                ["deArrow"] = new Dictionary<string, object> { ["titles"] = DeArrowTitles, ["thumbnails"] = DeArrowThumbnails },
                 ["player"] = new Dictionary<string, object>
                 {
                     ["seekStepSeconds"] = Player.SeekStepSeconds,

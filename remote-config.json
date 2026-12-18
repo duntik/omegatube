@@ -137,6 +137,11 @@
   "sponsorblock": {
     "api": "https://sponsor.ajay.app"
   },
+  "dearrow": {
+    "_comment": "Community titles and thumbnails on the cards (off by default, Settings > SponsorBlock). Thumbnails are rendered by the thumbnail server.",
+    "api": "https://sponsor.ajay.app",
+    "thumbnails": "https://dearrow-thumb.ajay.app"
+  },
   "returnYouTubeDislike": {
     "_comment": "Like / dislike estimates shown under the player title.",
     "api": "https://returnyoutubedislikeapi.com"

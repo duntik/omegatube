@@ -375,6 +375,13 @@ namespace OmegaTube.Ui
                 first = false;
                 l.Add(r);
             }
+            // DeArrow comes from the same community and server: its switches live here.
+            Row titles = Toggle(T("Community titles"), T("Titles without clickbait, written by the community (dearrow.ajay.app)"),
+                                () => App.Config.DeArrowTitles, v => App.Config.DeArrowTitles = v);
+            titles.Section = "DeArrow";
+            l.Add(titles);
+            l.Add(Toggle(T("Community thumbnails"), T("Thumbnails without clickbait: a frame of the video chosen by the community"),
+                         () => App.Config.DeArrowThumbnails, v => App.Config.DeArrowThumbnails = v));
         }
 
         private void BuildMenu(List<Row> l)
