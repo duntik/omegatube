@@ -102,7 +102,10 @@ OMEGA_API char* omega_player_last_error(void);
 // {"current":{"width","height","fps","codec"},"available":[{...}, ...],"live":bool,"title","author"} (highest first),
 // codec = "avc1" | "vp9" | "av01". Also "description", "views" (raw count), "channelId",
 // "audioTracks":[{"id","name","default"}] (empty for single-track videos), "audioTrack": the playing id,
-// "captions":[{"url","lang","name","auto","translatable"}], "translations":[{"code","name"}].
+// "captions":[{"url","lang","name","auto","translatable"}], "translations":[{"code","name"}],
+// "storyboard":{"url","width","height","count","cols","rows","interval"} (the seek preview's stills: count frames
+// of width x height, one every interval ms, cols x rows to a sheet image, the last sheet cut to the frames it holds;
+// url has "$M" where the sheet number goes), absent when YouTube has none.
 // Release with omega_free(). {"available":[]} for a URL player.
 OMEGA_API char* omega_player_formats(omega_player* player);
 OMEGA_API void omega_player_toggle_pause(omega_player* player);

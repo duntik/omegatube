@@ -412,6 +412,52 @@ void parse_captions(const json& captions, VideoInfo& out) {
     }
 }
 
+std::vector<std::string> split(const std::string& s, char separator) {
+    std::vector<std::string> out;
+    for (size_t at = 0;;) {
+        size_t end = s.find(separator, at);
+        out.push_back(s.substr(at, end == std::string::npos ? std::string::npos : end - at));
+        if (end == std::string::npos) return out;
+        at = end + 1;
+    }
+}
+
+// The seek preview's stills (storyboards.playerStoryboardSpecRenderer.spec): "<url>|<level 0>|<level 1>|...", a
+// level being "width#height#count#cols#rows#interval_ms#name#sigh". The url takes the level number for $L and the
+// level's name for $N ("default", one sheet, for level 0; "M$M" above, $M being the sheet number), plus its sigh.
+// Keeps the biggest frames up to 160 px wide (as SmartTube): the 320 px ones come 3 x 3 to a sheet, nearly three
+// times the sheets to fetch while seeking. A live stream has another spec (playerLiveStoryboardSpecRenderer) and no
+// seeking: nothing for it.
+void parse_storyboard(const json& storyboards, int64_t length_s, Storyboard& out) {
+    out = Storyboard();
+    auto renderer = storyboards.find("playerStoryboardSpecRenderer");
+    if (renderer == storyboards.end() || !renderer->is_object()) return;
+    std::vector<std::string> parts = split(renderer->value("spec", ""), '|');
+    if (parts.size() < 2 || parts[0].compare(0, 8, "https://") != 0) return;
+    for (size_t level = 1; level < parts.size(); level++) {
+        std::vector<std::string> f = split(parts[level], '#');
+        if (f.size() != 8) continue;
+        int width = atoi(f[0].c_str()), height = atoi(f[1].c_str()), count = atoi(f[2].c_str());
+        int cols = atoi(f[3].c_str()), rows = atoi(f[4].c_str());
+        if (width <= out.width || width > 160 || height <= 0 || count <= 0 || cols <= 0 || rows <= 0) continue;
+        int64_t interval_ms = atoll(f[5].c_str());
+        if (interval_ms <= 0) interval_ms = length_s * 1000 / count;  // level 0: spread over the video
+        if (interval_ms <= 0) continue;
+        std::string url = parts[0];
+        size_t at = url.find("$L");
+        if (at != std::string::npos) url.replace(at, 2, std::to_string(level - 1));
+        at = url.find("$N");
+        if (at != std::string::npos) url.replace(at, 2, f[6]);
+        out.url = url + (url.find('?') == std::string::npos ? "?" : "&") + "sigh=" + f[7];
+        out.width = width;
+        out.height = height;
+        out.count = count;
+        out.cols = cols;
+        out.rows = rows;
+        out.interval_ms = interval_ms;
+    }
+}
+
 // `url` without its `name` query parameter.
 std::string drop_param(const std::string& url, const std::string& name) {
     size_t mark = url.find('?');
@@ -651,6 +697,7 @@ bool Client::player_with(const json& c, const std::string& video_id, VideoInfo& 
     out.channel_id = details.value("channelId", "");
     out.views = details.value("viewCount", "");
     parse_captions(r.value("captions", json::object()), out);
+    parse_storyboard(r.value("storyboards", json::object()), out.length_s, out.storyboard);
     out.formats.clear();
     out.user_agent = def.user_agent;
     size_t failed = 0;

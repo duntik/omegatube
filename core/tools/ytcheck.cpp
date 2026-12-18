@@ -6,6 +6,7 @@
 //   ytcheck --search <query>     search results + suggestions
 //   ytcheck --captions <videoId> [lang] [tlang]  caption tracks, then the first cues of the `lang` track
 //                                (default: the first one), machine-translated to tlang if given
+//   ytcheck --storyboard <videoId>  the seek preview's storyboard level, then its first and last sheet fetched
 //   ytcheck --account            name / handle / photo of the account of a previous --signin
 //   ytcheck --details <videoId>  date, channel, like / subscription state (with a --signin token), RYD votes, chapters
 //   ytcheck --channel <channelId>  channel header + first videos
@@ -289,6 +290,34 @@ int main(int argc, char** argv) {
                    cues[i].text.c_str());
         printf("%zu cues\n", cues.size());
         return cues.empty() ? 1 : 0;
+    }
+    if (argc >= 3 && strcmp(argv[1], "--storyboard") == 0) {
+        omega::yt::Client client;
+        omega::yt::VideoInfo info;
+        std::string error;
+        if (!client.player(argv[2], info, error)) {
+            printf("player failed: %s\n", error.c_str());
+            return 1;
+        }
+        const omega::yt::Storyboard& sb = info.storyboard;
+        if (sb.url.empty()) {
+            printf("no storyboard (%s client)\n", info.client.c_str());
+            return 1;
+        }
+        int sheets = (sb.count + sb.cols * sb.rows - 1) / (sb.cols * sb.rows);
+        printf("%d frames of %dx%d, one every %lld ms, %dx%d to a sheet: %d sheets (%s client)\n", sb.count, sb.width,
+               sb.height, static_cast<long long>(sb.interval_ms), sb.cols, sb.rows, sheets, info.client.c_str());
+        bool ok = true;
+        for (int sheet : {0, sheets - 1}) {
+            omega::net::Request req;
+            req.url = sb.url;
+            size_t at = req.url.find("$M");
+            if (at != std::string::npos) req.url.replace(at, 2, std::to_string(sheet));
+            omega::net::Response res = omega::net::fetch(req);
+            printf("  sheet %d: status %d, %zu bytes  %s\n", sheet, res.status, res.body.size(), req.url.c_str());
+            ok = ok && res.ok();
+        }
+        return ok ? 0 : 1;
     }
     if (argc >= 3 && strcmp(argv[1], "--music-type") == 0) {
         // --music-type <id>...: YouTube Music's kind of each video (ATV song, OMV clip, UGC other).
