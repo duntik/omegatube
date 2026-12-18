@@ -346,6 +346,7 @@ namespace OmegaTube
         {
             if (e.Key.State == Key.StateType.Up)
             {
+                NativeCore.Log("keyup " + e.Key.KeyPressedName + " held=" + (e.Key.Time - pressedAt) + " time=" + e.Key.Time);   // TV branch only
                 KeyReleased?.Invoke(e.Key.KeyPressedName, e.Key.Time - pressedAt);
                 return;
             }
