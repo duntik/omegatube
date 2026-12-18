@@ -5,89 +5,90 @@ using Tizen.NUI.BaseComponents;
 
 namespace OmegaTube.Ui
 {
-    // The on-screen keyboard of the search screen and the text entry: four rows in the user's layout
-    // (KeyLayouts.cs), each centred, so a shorter row sits between the keys of the one above as on a phone keyboard,
-    // then a bottom row with the symbols page key, the layout switch key (two layouts) and the host's own keys.
-    // Holding OK on a letter opens its variants above it (é è ê… on e, ё on е); a small one in the key's corner says
-    // which letters have some. The remote's number keys type digits.
-    // The host forwards remote keys to Key(), and moves its own focus when Key() reports that a move left the keyboard.
+    // The on-screen keyboard of the search screen and the text entry: four rows in the user's layout (KeyLayouts.cs),
+    // each centred, so a shorter row sits between the keys of the one above as on a phone keyboard, then the action
+    // row: the symbols page key, the layout switch key (with two layouts) and the host's action keys.
+    // Holding OK on a key opens its variants (é è ê… on e, ! on 1); a small one in the key's corner says which keys
+    // have some. Holding OK on Delete keeps deleting. The remote's number keys type digits.
+    // The host forwards remote keys to Key() and moves its own focus when Key() returns false.
     public class OnScreenKeyboard : View
     {
-        // A key of the bottom row that the host handles (Space, Delete, Search…). Weight: its width against the others.
-        public class HostKey
-        {
-            public string Id;
-            public Func<string> Label;
-            public float Weight = 1f;
-            public bool Strong;   // drawn lighter than the other keys (the host's confirm key)
-        }
+        public Action<string> Typed;   // a character to add
+        public Action<int> Pressed;    // an action key, by its index in the host's actions
 
-        public enum Result { Handled, Ignored, LeftEdge, RightEdge, TopEdge, BottomEdge }
+        private const int CharRows = 4, ActionRow = 4;
+        private const uint HoldMs = 450, RepeatMs = 100;   // a tap of OK lasts 60 to 120 ms
 
-        public Action<string> Typed;     // a character to add
-        public Action<string> Pressed;   // the Id of a host key
-
-        private const int CharRows = 4, BottomRow = 4;
-        private const uint HoldMs = 450;   // OK held this long on a key with variants opens them (a tap lasts ~100 ms)
-        private const string PageId = "page", LangId = "lang";
-
-        private readonly int width, keyH, gap;
+        private readonly int width, keyW, keyH, gap;
         private readonly float radius;
-        private readonly List<HostKey> hostKeys;
+        private readonly Func<string>[] actions;
+        private readonly int repeatAction, litAction;
         private readonly List<List<TextLabel>> keys = new List<List<TextLabel>>();
-        private readonly List<TextLabel> corners = new List<TextLabel>();   // hint of the first variant, per char key
-        private readonly List<HostKey> bottom = new List<HostKey>();        // the bottom row as shown
-        private readonly Dictionary<TextLabel, Color> painted = new Dictionary<TextLabel, Color>();
+        private readonly List<List<TextLabel>> corners = new List<List<TextLabel>>();   // first variant, per letter key
         private readonly View popup;
         private readonly List<TextLabel> popupKeys = new List<TextLabel>();
-        private int[][] centres = new int[BottomRow + 1][];   // x of the middle of each shown key, per row
+        private readonly int[][] centres = new int[ActionRow + 1][];   // x of the middle of each shown key, per row
+        private KeyLayouts.Layout layout, next;   // as drawn: typing follows them, not KeyLayouts.Current
+        private int ownKeys;          // the page key, and the layout key with two layouts, before the host's
+        private int letterW;          // as drawn: narrower in layouts with more than ten keys in a row
         private int row = 1, col;
         private int wantedX = -1;     // the column kept while moving up and down through rows of other lengths
+        private int drawnRow = -1, drawnCol;   // the key painted with the focus
         private bool symbols;
         private bool focused = true;
         private string[] variants;    // shown in the popup, the held key first; null when closed
         private int variantIndex;
-        private string held;          // key under OK while it is down, until it is typed or its variants open
-        private Timer holdTimer;
+        private Timer holdTimer;      // while OK is down on a key that does something when held
+        private string held;          // its letter (null on Delete), typed when OK comes up unless the variants opened
 
-        private KeyLayouts.Layout Keys => symbols ? KeyLayouts.Symbols : KeyLayouts.CurrentLayout;
+        private KeyLayouts.Layout Keys => symbols ? KeyLayouts.Symbols : layout;
 
-        public int KeyboardHeight => (BottomRow + 1) * (keyH + gap) - gap;
+        // Another keyboard or Settings changed the layouts since these keys were drawn.
+        private bool Stale => layout != KeyLayouts.Current || next != KeyLayouts.Next;
 
-        public OnScreenKeyboard(int width, int keyH, int gap, float charSize, float bottomSize, float radius, List<HostKey> hostKeys)
+        // keyW: a letter key's width; the keyboard is ten of them wide (longer rows get narrower keys). actions: labels of
+        // the host's action keys, in order. repeatAction: the one OK repeats when held (Delete). litAction: the confirm key.
+        public OnScreenKeyboard(int keyW, int keyH, int gap, Func<string>[] actions, int repeatAction, int litAction = -1,
+                                float radius = 0f)
         {
-            this.width = width;
+            width = 10 * (keyW + gap) - gap;
+            this.keyW = keyW;
             this.keyH = keyH;
             this.gap = gap;
+            this.actions = actions;
+            this.repeatAction = repeatAction;
+            this.litAction = litAction;
             this.radius = radius;
-            this.hostKeys = hostKeys;
-            Size = new Size(width, KeyboardHeight);
+            Size = new Size(width, (ActionRow + 1) * (keyH + gap) - gap);
 
-            for (int r = 0; r <= BottomRow; r++)
+            for (int r = 0; r <= ActionRow; r++)
             {
                 var line = new List<TextLabel>();
+                var lineCorners = new List<TextLabel>();
                 // Created for the widest case; Relabel sizes, places and hides them for the current layout.
-                int count = r == BottomRow ? hostKeys.Count + 2 : KeyLayouts.MaxColumns;
+                int count = r == ActionRow ? actions.Length + 2 : KeyLayouts.MaxColumns;
                 for (int c = 0; c < count; c++)
                 {
-                    TextLabel key = NewKey(r == BottomRow ? bottomSize : charSize);
-                    if (r < BottomRow)
+                    TextLabel key = NewKey(r == ActionRow ? Theme.BodySize : Theme.BodySize + 4);
+                    if (r < ActionRow)
                     {
                         var corner = Widgets.Label("", Theme.SmallSize - 4, Theme.TextDim, 24, 26);
                         corner.HorizontalAlignment = HorizontalAlignment.Center;
+                        corner.PositionY = 2;
                         key.Add(corner);
-                        corners.Add(corner);
+                        lineCorners.Add(corner);
                     }
                     Add(key);
                     line.Add(key);
                 }
                 keys.Add(line);
+                corners.Add(lineCorners);
             }
 
             popup = new View();
             for (int i = 0; i <= KeyLayouts.MaxVariants; i++)
             {
-                TextLabel key = NewKey(charSize);
+                TextLabel key = NewKey(Theme.BodySize + 4);
                 popup.Add(key);
                 popupKeys.Add(key);
             }
@@ -104,219 +105,221 @@ namespace OmegaTube.Ui
             return key;
         }
 
-        // Shows the focus (the host's focus may be elsewhere).
+        // Shows the focus (the host's may be elsewhere). Losing it also closes the variants.
         public bool Focused
         {
             get => focused;
             set
             {
                 focused = value;
-                Paint();
+                if (!focused)
+                {
+                    CloseVariants();
+                }
+                if (Stale)
+                {
+                    Relabel();
+                }
+                else
+                {
+                    Paint();
+                }
             }
         }
 
-        // Puts the focus on the bottom row (coming back from below the keyboard).
-        public void FocusBottomRow()
+        // Puts the focus on the action row (coming back from below the keyboard).
+        public void FocusActionRow()
         {
             CloseVariants();
-            row = BottomRow;
-            col = Nearest(BottomRow, wantedX >= 0 ? wantedX : centres[BottomRow][0]);
+            row = ActionRow;
+            col = Nearest(ActionRow, wantedX >= 0 ? wantedX : centres[ActionRow][0]);
             Paint();
         }
 
-        // Texts, sizes and positions of every key, for the current layout and page; also after a change in Settings.
+        // Texts, sizes and positions of every key, for the current layout and page.
         public void Relabel()
         {
             CloseVariants();
-            KeyLayouts.Layout layout = Keys;
-            int w = (width - (layout.Widest - 1) * gap) / layout.Widest;
-            int ci = 0;
+            layout = KeyLayouts.Current;
+            next = KeyLayouts.Next;
+            KeyLayouts.Layout shown = Keys;
+            letterW = (width - (shown.Widest - 1) * gap) / shown.Widest;
             for (int r = 0; r < CharRows; r++)
             {
-                string[] line = layout.Rows[r];
-                int x = (width - (line.Length * (w + gap) - gap)) / 2;
+                string[] line = shown.Rows[r];
+                int x = (width - (line.Length * (letterW + gap) - gap)) / 2;
                 centres[r] = new int[line.Length];
-                for (int c = 0; c < keys[r].Count; c++, ci++)
+                for (int c = 0; c < keys[r].Count; c++)
                 {
-                    TextLabel key = keys[r][c];
                     if (c >= line.Length)
                     {
-                        key.Hide();
+                        keys[r][c].Hide();
                         continue;
                     }
-                    key.Text = line[c];
-                    Place(key, x + c * (w + gap), r, w);
-                    centres[r][c] = x + c * (w + gap) + w / 2;
-                    string[] v = layout.Variants(line[c]);
-                    corners[ci].Text = v.Length > 0 ? v[0] : "";
-                    corners[ci].Position = new Position(w - 26, 2);
-                    key.Show();
+                    string[] v = shown.Variants(line[c]);
+                    keys[r][c].Text = line[c];
+                    corners[r][c].Text = v.Length > 0 ? v[0] : "";
+                    corners[r][c].PositionX = letterW - 26;
+                    Place(r, c, x + c * (letterW + gap), letterW);
                 }
             }
 
-            bottom.Clear();
-            bottom.Add(new HostKey { Id = PageId, Label = () => symbols ? KeyLayouts.CurrentLayout.Letters : "!?#" });
-            if (KeyLayouts.Layouts.Count > 1)
+            // The page and layout keys are a letter key wide, the host's keys share the rest.
+            ownKeys = next != layout ? 2 : 1;
+            int actionW = (width - ownKeys * (keyW + gap) - (actions.Length - 1) * gap) / actions.Length;
+            centres[ActionRow] = new int[ownKeys + actions.Length];
+            int ax = 0;
+            for (int c = 0; c < keys[ActionRow].Count; c++)
             {
-                bottom.Add(new HostKey { Id = LangId, Label = () => KeyLayouts.NextLayout.Short });   // names where it leads
-            }
-            bottom.AddRange(hostKeys);
-            float weights = 0f;
-            foreach (HostKey k in bottom)
-            {
-                weights += k.Weight;
-            }
-            float unit = (width - (bottom.Count - 1) * gap) / weights;
-            centres[BottomRow] = new int[bottom.Count];
-            float bx = 0f;
-            for (int c = 0; c < keys[BottomRow].Count; c++)
-            {
-                TextLabel key = keys[BottomRow][c];
-                if (c >= bottom.Count)
+                if (c >= centres[ActionRow].Length)
                 {
-                    key.Hide();
+                    keys[ActionRow][c].Hide();
                     continue;
                 }
-                int kw = (int)(unit * bottom[c].Weight);
-                key.Text = bottom[c].Label();
-                Place(key, (int)bx, BottomRow, kw);
-                centres[BottomRow][c] = (int)bx + kw / 2;
-                key.Show();
-                bx += kw + gap;
+                int w = c < ownKeys ? keyW : actionW;
+                Place(ActionRow, c, ax, w);
+                ax += w + gap;
             }
+            RelabelActions();
             col = Math.Min(col, centres[row].Length - 1);
-            painted.Clear();
+            drawnRow = -1;
             Paint();
         }
 
-        // New texts of the host keys (a key that says "Sending…" for a while).
-        public void RelabelHostKeys()
+        // New texts of the action keys (Send saying "Sending…" for a while).
+        public void RelabelActions()
         {
-            for (int c = 0; c < bottom.Count; c++)
+            List<TextLabel> line = keys[ActionRow];
+            line[0].Text = symbols ? layout.Letters : "!?#";
+            if (ownKeys == 2)
             {
-                keys[BottomRow][c].Text = bottom[c].Label();
+                line[1].Text = next.Short;   // names where it leads
+            }
+            for (int i = 0; i < actions.Length; i++)
+            {
+                line[ownKeys + i].Text = actions[i]();
             }
         }
 
-        private void Place(TextLabel key, int x, int r, int w)
+        private void Place(int r, int c, int x, int w)
         {
+            TextLabel key = keys[r][c];
             key.Size = new Size(w, keyH);
             key.Position = new Position(x, r * (keyH + gap));
+            key.Show();
+            centres[r][c] = x + w / 2;
+            PaintKey(r, c, false);
         }
 
+        // Only the keys whose look changes: the one that had the focus, the one that has it, the popup's.
         private void Paint()
         {
-            for (int r = 0; r <= BottomRow; r++)
+            bool onKeys = focused && variants == null;
+            if (drawnRow >= 0 && (!onKeys || drawnRow != row || drawnCol != col))
             {
-                for (int c = 0; c < keys[r].Count; c++)
-                {
-                    bool f = focused && variants == null && r == row && c == col;
-                    bool strong = r == BottomRow && c < bottom.Count && bottom[c].Strong;
-                    Fill(keys[r][c], f ? Theme.Accent : strong ? Theme.SurfaceHigh : Theme.Surface);
-                }
+                PaintKey(drawnRow, drawnCol, false);
+                drawnRow = -1;
+            }
+            if (onKeys && drawnRow < 0)
+            {
+                PaintKey(row, col, true);
+                drawnRow = row;
+                drawnCol = col;
             }
             if (variants != null)
             {
                 for (int i = 0; i < variants.Length; i++)
                 {
-                    Fill(popupKeys[i], i == variantIndex ? Theme.Accent : Theme.Surface);
+                    Widgets.FillRounded(popupKeys[i], i == variantIndex ? Theme.Accent : Theme.Surface, radius);
                 }
             }
         }
 
-        // Only the keys whose colour changes (a rounded fill is a new visual each time).
-        private void Fill(TextLabel key, Color color)
+        private void PaintKey(int r, int c, bool focus)
         {
-            if (painted.TryGetValue(key, out Color was) && was.R == color.R && was.G == color.G && was.B == color.B && was.A == color.A)
+            bool lit = r == ActionRow && litAction >= 0 && c - ownKeys == litAction;
+            Widgets.FillRounded(keys[r][c], focus ? Theme.Accent : lit ? Theme.SurfaceHigh : Theme.Surface, radius);
+            if (r < ActionRow)
             {
-                return;
-            }
-            painted[key] = color;
-            if (radius > 0f)
-            {
-                Widgets.FillRounded(key, color, radius);
-            }
-            else
-            {
-                key.BackgroundColor = color;
+                corners[r][c].TextColor = focus ? Theme.Text : Theme.TextDim;
             }
         }
 
-        public Result Key(string key)
+        // Returns false for the keys it does not use and for moves that leave the keyboard.
+        public bool Key(string key)
         {
-            if (held != null && key != "Return")
+            if (Stale)
             {
-                TypeHeld();   // another key while OK is still down: it was a tap
+                Relabel();
             }
+            if (holdTimer != null)
+            {
+                if (key == "Return")
+                {
+                    return true;
+                }
+                // Another key while OK is still down: a letter was a tap, unless its variants are open or it is Back.
+                string letter = variants == null && key != "XF86Back" && key != "Escape" ? held : null;
+                StopHolding();
+                if (letter != null)
+                {
+                    Typed?.Invoke(letter);
+                }
+            }
+            bool digit = key.Length == 1 && char.IsDigit(key[0]);
             if (variants != null)
             {
-                return VariantKey(key);
+                if (!digit)
+                {
+                    return VariantKey(key);
+                }
+                CloseVariants();
+                Paint();
             }
-            Result result = Result.Handled;
             switch (key)
             {
                 case "Up":
                     if (row == 0)
                     {
-                        return Result.TopEdge;
+                        return false;
                     }
                     MoveToRow(row - 1);
                     break;
                 case "Down":
-                    if (row == BottomRow)
+                    if (row == ActionRow)
                     {
-                        return Result.BottomEdge;
+                        return false;
                     }
                     MoveToRow(row + 1);
                     break;
                 case "Left":
                     if (col == 0)
                     {
-                        return Result.LeftEdge;
+                        return false;
                     }
                     col--;
                     wantedX = centres[row][col];
                     break;
                 case "Right":
-                    if (col >= centres[row].Length - 1)
+                    if (col == centres[row].Length - 1)
                     {
-                        return Result.RightEdge;
+                        return false;
                     }
                     col++;
                     wantedX = centres[row][col];
                     break;
                 case "Return":
-                    if (row == BottomRow)
-                    {
-                        PressBottom(bottom[col].Id);
-                        return Result.Handled;
-                    }
-                    if (held == null)
-                    {
-                        string s = Keys.Rows[row][col];
-                        if (Keys.Variants(s).Length > 0)
-                        {
-                            Hold(s);
-                        }
-                        else
-                        {
-                            Typed?.Invoke(s);
-                        }
-                    }
-                    break;
+                    Press();
+                    return true;
                 default:
-                    if (key.Length == 1 && char.IsDigit(key[0]))
+                    if (digit)
                     {
                         Typed?.Invoke(key);   // the remote's number keys
                     }
-                    else
-                    {
-                        result = Result.Ignored;
-                    }
-                    break;
+                    return digit;
             }
             Paint();
-            return result;
+            return true;
         }
 
         private void MoveToRow(int r)
@@ -343,87 +346,137 @@ namespace OmegaTube.Ui
             return best;
         }
 
-        private void PressBottom(string id)
+        // OK on the focused key. The callbacks come last: the host may close itself in Pressed.
+        private void Press()
         {
-            switch (id)
+            if (row < ActionRow)
             {
-                case PageId:
-                    symbols = !symbols;
-                    Relabel();
-                    break;
-                case LangId:
-                    symbols = false;
-                    KeyLayouts.Switch();
-                    Relabel();
-                    break;
-                default:
-                    Pressed?.Invoke(id);
-                    break;
+                string s = Keys.Rows[row][col];
+                if (Keys.Variants(s).Length > 0)
+                {
+                    Hold(s);
+                }
+                else
+                {
+                    Typed?.Invoke(s);
+                }
+                return;
             }
+            int action = col - ownKeys;
+            if (action >= 0)
+            {
+                if (action == repeatAction)
+                {
+                    Hold(null);
+                }
+                Pressed?.Invoke(action);
+                return;
+            }
+            if (col == 0)
+            {
+                symbols = !symbols;
+            }
+            else
+            {
+                symbols = false;
+                KeyLayouts.Switch();
+            }
+            Relabel();
         }
 
-        // ---- holding OK: a tap types the key when OK comes up, a hold opens its variants.
-        // Only key presses reach the screens; App.KeyReleased tells when OK comes up.
+        // ---- holding OK ----
+        // OK sends one press and one release however long it is held, and only presses reach the screens:
+        // App.KeyReleased says when it comes up and how long it was down.
 
-        private void Hold(string s)
+        private void Hold(string letter)
         {
-            held = s;
+            held = letter;
             App.KeyReleased += OnReleased;
             holdTimer = new Timer(HoldMs);
-            holdTimer.Tick += (sender, e) => UiGuard.Tick("OnScreenKeyboard.hold", () =>
-            {
-                if (held != null)
-                {
-                    string key = held;
-                    EndHold();
-                    OpenVariants(key);
-                }
-                return false;   // one-shot
-            });
+            holdTimer.Tick += (s, e) => UiGuard.Tick("OnScreenKeyboard.hold", OnHeld);
             holdTimer.Start();
         }
 
-        private void OnReleased(string key)
+        private bool OnHeld()
         {
-            if (key == "Return" && held != null)
+            if (held != null)
             {
-                TypeHeld();
-                Paint();
+                OpenVariants(held);
+                return false;   // the release may still tell it was a tap
             }
+            holdTimer.Interval = RepeatMs;
+            Pressed?.Invoke(repeatAction);
+            return true;
         }
 
-        private void TypeHeld()
+        private void OnReleased(string key, uint heldMs)
         {
-            string s = held;
-            EndHold();
-            Typed?.Invoke(s);
+            if (key != "Return")
+            {
+                return;
+            }
+            string letter = held;
+            StopHolding();
+            if (letter == null)
+            {
+                return;
+            }
+            // Timed from the key events, so a busy UI thread running the timer late or early changes nothing
+            // (0: the events carry no time).
+            bool tap = heldMs > 0 ? heldMs < HoldMs : variants == null;
+            if (!tap)
+            {
+                if (variants == null)
+                {
+                    OpenVariants(letter);
+                }
+                return;
+            }
+            CloseVariants();
+            Paint();
+            Typed?.Invoke(letter);
         }
 
-        private void EndHold()
+        private void StopHolding()
         {
-            held = null;
+            if (holdTimer == null)
+            {
+                return;
+            }
             App.KeyReleased -= OnReleased;
-            holdTimer?.Stop();
+            holdTimer.Stop();
+            holdTimer.Dispose();
             holdTimer = null;
+            held = null;
         }
 
-        private void OpenVariants(string key)
+        protected override void Dispose(DisposeTypes type)
         {
-            var list = new List<string> { key };
-            list.AddRange(Keys.Variants(key));
-            if (list.Count > KeyLayouts.MaxVariants + 1)
+            if (type == DisposeTypes.Explicit)
             {
-                list.RemoveRange(KeyLayouts.MaxVariants + 1, list.Count - KeyLayouts.MaxVariants - 1);
+                StopHolding();   // the static event would keep calling a disposed keyboard
             }
-            variants = list.ToArray();
-            variantIndex = 1;   // the first variant: the key itself is there to type it after all
+            base.Dispose(type);
+        }
 
-            TextLabel source = keys[row][col];
-            int w = (int)source.SizeWidth;
+        // ---- variants ----
+
+        private void OpenVariants(string letter)
+        {
+            string[] more = Keys.Variants(letter);
+            variants = new string[more.Length + 1];
+            variants[0] = letter;
+            more.CopyTo(variants, 1);
+            variantIndex = 1;   // the first variant: the letter itself is there to type it after all
+
+            // Keys as wide as the held one, narrower when they would not fit in the keyboard.
+            int w = Math.Min(letterW, (width - gap) / variants.Length - gap);
             int pw = variants.Length * (w + gap) + gap;
             int px = Math.Max(0, Math.Min(width - pw, centres[row][col] - pw / 2));
+            // Over the row above, or under the digits row, which has none.
+            int py = row > 0 ? row * (keyH + gap) - keyH - gap : keyH - gap;
             popup.Size = new Size(pw, keyH + 2 * gap);
-            popup.Position = new Position(px, row * (keyH + gap) - keyH - gap);   // over the row above
+            popup.Position = new Position(px, py);
             Widgets.FillRounded(popup, Theme.SurfaceHigh, radius + gap / 2f);
             for (int i = 0; i < popupKeys.Count; i++)
             {
@@ -436,7 +489,6 @@ namespace OmegaTube.Ui
                 k.Text = variants[i];
                 k.Size = new Size(w, keyH);
                 k.Position = new Position(gap + i * (w + gap), gap);
-                painted.Remove(k);
                 k.Show();
             }
             popup.Show();
@@ -444,17 +496,18 @@ namespace OmegaTube.Ui
             Paint();
         }
 
+        // Also forgets OK held down.
         private void CloseVariants()
         {
-            if (held != null)
+            StopHolding();
+            if (variants != null)
             {
-                EndHold();
+                variants = null;
+                popup.Hide();
             }
-            variants = null;
-            popup.Hide();
         }
 
-        private Result VariantKey(string key)
+        private bool VariantKey(string key)
         {
             switch (key)
             {
@@ -467,14 +520,15 @@ namespace OmegaTube.Ui
                 case "Return":
                     string s = variants[variantIndex];
                     CloseVariants();
+                    Paint();
                     Typed?.Invoke(s);
-                    break;
+                    return true;
                 default:
                     CloseVariants();   // Up, Down, Back: closed, nothing typed
                     break;
             }
             Paint();
-            return Result.Handled;
+            return true;
         }
     }
 }

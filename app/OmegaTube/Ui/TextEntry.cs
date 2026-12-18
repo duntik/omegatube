@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Tizen.NUI;
 using Tizen.NUI.BaseComponents;
 using static OmegaTube.I18n;
@@ -11,9 +10,8 @@ namespace OmegaTube.Ui
     // removes the view when Done is called.
     public class TextEntry : View
     {
+        private enum KeyAction { Space, Delete, Cancel, Send }
         private const int KeyW = 104, KeyH = 76, KeyGap = 10;
-        // The keyboard's width: ten keys of KeyW (a layout with longer rows gets narrower keys).
-        private const int KbW = 10 * (KeyW + KeyGap) - KeyGap;
         private const int PanelW = 1240, BoxW = PanelW - 120, BoxLines = 5;
         private static float BoxSize => Theme.BodySize + 4;
 
@@ -66,20 +64,19 @@ namespace OmegaTube.Ui
             counter.Position = new Position(60 + BoxW - 300, 100 + boxH + 6);
             panel.Add(counter);
 
-            keyboard = new OnScreenKeyboard(KbW, KeyH, KeyGap, Theme.BodySize + 4, Theme.BodySize, 10f, new List<OnScreenKeyboard.HostKey>
+            // The action keys' labels, in KeyAction's order.
+            keyboard = new OnScreenKeyboard(KeyW, KeyH, KeyGap, new Func<string>[]
             {
-                new OnScreenKeyboard.HostKey { Id = "space", Label = () => T("Space"), Weight = 1.4f },
-                new OnScreenKeyboard.HostKey { Id = "delete", Label = () => "← " + T("Delete"), Weight = 1.2f },
-                new OnScreenKeyboard.HostKey { Id = "cancel", Label = () => T("Cancel") },
-                new OnScreenKeyboard.HostKey { Id = "send", Label = () => busy ? T("Sending…") : sendLabel ?? T("Send"), Weight = 1.2f, Strong = true },
-            });
-            keyboard.Position = new Position((PanelW - KbW) / 2, 100 + boxH + 50);
+                () => T("Space"), () => "← " + T("Delete"), () => T("Cancel"),
+                () => busy ? T("Sending…") : sendLabel ?? T("Send"),
+            }, repeatAction: (int)KeyAction.Delete, litAction: (int)KeyAction.Send, radius: 10f);
+            keyboard.Position = new Position((PanelW - (int)keyboard.SizeWidth) / 2, 100 + boxH + 50);
             keyboard.Typed = s =>
             {
                 Type(s);
                 Refresh();
             };
-            keyboard.Pressed = Press;
+            keyboard.Pressed = i => Press((KeyAction)i);
             panel.Add(keyboard);
             Refresh();
         }
@@ -88,7 +85,7 @@ namespace OmegaTube.Ui
         public void SetBusy(bool value)
         {
             busy = value;
-            keyboard.RelabelHostKeys();
+            keyboard.RelabelActions();
         }
 
         private void Refresh()
@@ -116,13 +113,11 @@ namespace OmegaTube.Ui
             {
                 return;
             }
-            // Moves that leave the keyboard stay on it: there is nothing else to focus.
-            if (keyboard.Key(key) == OnScreenKeyboard.Result.Ignored && (key == "XF86Back" || key == "Escape"))
+            // Moves that leave the keyboard stay on it: there is nothing else to focus. Typed and Pressed refresh the box.
+            if (!keyboard.Key(key) && (key == "XF86Back" || key == "Escape"))
             {
                 Done?.Invoke(null);
-                return;
             }
-            Refresh();
         }
 
         private void Type(string s)
@@ -133,26 +128,26 @@ namespace OmegaTube.Ui
             }
         }
 
-        private void Press(string id)
+        private void Press(KeyAction action)
         {
-            switch (id)
+            switch (action)
             {
-                case "space":
+                case KeyAction.Space:
                     if (text.Length > 0 && !text.EndsWith(" "))
                     {
                         Type(" ");
                     }
                     break;
-                case "delete":
+                case KeyAction.Delete:
                     if (text.Length > 0)
                     {
                         text = text.Substring(0, text.Length - 1);
                     }
                     break;
-                case "cancel":
+                case KeyAction.Cancel:
                     Done?.Invoke(null);
                     return;
-                case "send":
+                case KeyAction.Send:
                     if (text.Trim().Length > 0)
                     {
                         Done?.Invoke(text.Trim());
@@ -161,6 +156,15 @@ namespace OmegaTube.Ui
                     break;
             }
             Refresh();
+        }
+
+        protected override void Dispose(DisposeTypes type)
+        {
+            if (type == DisposeTypes.Explicit)
+            {
+                keyboard.Dispose();   // it may still be waiting for OK to come up (App.KeyReleased)
+            }
+            base.Dispose(type);
         }
     }
 }

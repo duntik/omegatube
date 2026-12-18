@@ -10,9 +10,8 @@ namespace OmegaTube.Ui
     // On-screen keyboard (OnScreenKeyboard.cs, in the user's layouts) + live suggestions + one row of results.
     public class SearchScreen : Screen
     {
+        private enum KeyAction { Space, Delete, Clear, Search }
         private const int KeyW = 86, KeyH = 72, KeyGap = 8;
-        // The keyboard's width: ten keys of KeyW (a layout with longer rows gets narrower keys).
-        private const int KbW = 10 * (KeyW + KeyGap) - KeyGap;
         private const int KbX = 80, KbY = 190;
 
         private enum Zone { Keyboard, Suggestions, AddButton, Results }
@@ -47,20 +46,18 @@ namespace OmegaTube.Ui
             addButton.Hide();
             Root.Add(addButton);
 
-            keyboard = new OnScreenKeyboard(KbW, KeyH, KeyGap, Theme.BodySize + 4, Theme.BodySize + 1, 0f, new List<OnScreenKeyboard.HostKey>
+            // The action keys' labels, in KeyAction's order.
+            keyboard = new OnScreenKeyboard(KeyW, KeyH, KeyGap, new System.Func<string>[]
             {
-                new OnScreenKeyboard.HostKey { Id = "space", Label = () => T("Space"), Weight = 1.4f },
-                new OnScreenKeyboard.HostKey { Id = "delete", Label = () => "← " + T("Delete"), Weight = 1.2f },
-                new OnScreenKeyboard.HostKey { Id = "clear", Label = () => T("Clear") },
-                new OnScreenKeyboard.HostKey { Id = "search", Label = () => T("Search"), Weight = 1.2f },
-            });
+                () => T("Space"), () => "← " + T("Delete"), () => T("Clear"), () => T("Search"),
+            }, repeatAction: (int)KeyAction.Delete);
             keyboard.Position = new Position(KbX, KbY);
             keyboard.Typed = s =>
             {
                 query += s;
                 QueryChanged();
             };
-            keyboard.Pressed = PressAction;
+            keyboard.Pressed = i => PressAction((KeyAction)i);
             Root.Add(keyboard);
 
             var sugTitle = Widgets.Label(T("Suggestions"), Theme.BodySize, Theme.TextDim, 700);
@@ -89,6 +86,13 @@ namespace OmegaTube.Ui
             UpdateFocus();
         }
 
+        // OK held down on a letter must not type it later into a hidden screen.
+        public override void OnHide()
+        {
+            base.OnHide();
+            keyboard.Focused = false;
+        }
+
         private int SuggestionCount => System.Math.Min(suggestions.Count, suggestionLabels.Count);
 
         private void UpdateFocus()
@@ -111,11 +115,7 @@ namespace OmegaTube.Ui
             switch (zone)
             {
                 case Zone.Keyboard:
-                    if (!KeyboardKey(key))
-                    {
-                        return false;
-                    }
-                    break;
+                    return KeyboardKey(key);
                 case Zone.Suggestions:
                     if (key == "Up")
                     {
@@ -157,7 +157,7 @@ namespace OmegaTube.Ui
                     if (key == "Up" || key == "XF86Back" || key == "Escape")
                     {
                         zone = Zone.Keyboard;
-                        keyboard.FocusBottomRow();
+                        keyboard.FocusActionRow();
                     }
                     else if (key == "Left")
                     {
@@ -177,54 +177,60 @@ namespace OmegaTube.Ui
             return true;
         }
 
+        // The keyboard paints itself, and Typed / Pressed refresh the screen: only a move out of it is left here.
         private bool KeyboardKey(string key)
         {
-            switch (keyboard.Key(key))
+            if (keyboard.Key(key))
             {
-                case OnScreenKeyboard.Result.TopEdge:
+                return true;
+            }
+            switch (key)
+            {
+                case "Up":
                     if (results != null)
                     {
                         zone = Zone.AddButton;
                     }
                     break;
-                case OnScreenKeyboard.Result.BottomEdge:
+                case "Down":
                     if (results != null && results.Count > 0)
                     {
                         zone = Zone.Results;
                     }
                     break;
-                case OnScreenKeyboard.Result.LeftEdge:
-                    return false;   // back to the home rail
-                case OnScreenKeyboard.Result.RightEdge:
+                case "Right":
                     if (SuggestionCount > 0)
                     {
                         zone = Zone.Suggestions;
                         suggestionIndex = 0;
                     }
                     break;
-                case OnScreenKeyboard.Result.Ignored:
-                    return key != "XF86Back" && key != "Escape";
+                case "Left":   // back to the home rail
+                case "XF86Back":
+                case "Escape":
+                    return false;
             }
+            UpdateFocus();
             return true;
         }
 
-        private void PressAction(string id)
+        private void PressAction(KeyAction action)
         {
-            switch (id)
+            switch (action)
             {
-                case "space":
+                case KeyAction.Space:
                     query += " ";
                     break;
-                case "delete":
+                case KeyAction.Delete:
                     if (query.Length > 0)
                     {
                         query = query.Substring(0, query.Length - 1);
                     }
                     break;
-                case "clear":
+                case KeyAction.Clear:
                     query = "";
                     break;
-                case "search":
+                case KeyAction.Search:
                     RunSearch();
                     return;
             }

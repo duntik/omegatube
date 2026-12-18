@@ -13,6 +13,7 @@ namespace OmegaTube
         private readonly List<Screen> stack = new List<Screen>();
         private IModal dialog;   // open modal (question, "Save to..."): gets every key
         private Splash splash;          // launch screen: keys wait until it is gone
+        private uint pressedAt;         // time of the last key press, for KeyReleased
 
         public AppConfig Config { get; private set; }
         // The interface plugin that stopped the previous start (Omega was used instead), or null.
@@ -21,6 +22,8 @@ namespace OmegaTube
         // Latest GitHub release when newer than this build ({"version","url","notes"...}), else null.
         public object NewRelease { get; set; }
         public IntPtr EcoreWindow { get; private set; }
+        // A key came up, and how long it was down (ms). Screens only get presses: OK held on the keyboard listens here.
+        public static event Action<string, uint> KeyReleased;
 
         protected override void OnCreate()
         {
@@ -339,17 +342,14 @@ namespace OmegaTube
             UiGuard.Run("key", () => HandleKey(e));
         }
 
-        // A remote key came up. Screens only get key presses; the on-screen keyboard listens here while OK is held
-        // on a letter, to tell a tap from a hold (OK does not repeat while held: one press, then one release).
-        public static event Action<string> KeyReleased;
-
         private void HandleKey(Window.KeyEventArgs e)
         {
             if (e.Key.State == Key.StateType.Up)
             {
-                KeyReleased?.Invoke(e.Key.KeyPressedName);
+                KeyReleased?.Invoke(e.Key.KeyPressedName, e.Key.Time - pressedAt);
                 return;
             }
+            pressedAt = e.Key.Time;
             if (e.Key.State != Key.StateType.Down || stack.Count == 0 || splash != null)
             {
                 return;
