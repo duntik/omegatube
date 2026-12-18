@@ -21,7 +21,8 @@ jobs:
       - name: Fetch third-party sources
         run: scripts/fetch-deps.sh
       - name: Build core (TV toolchain) + app
-        run: OMEGA_NO_SIGN=1 scripts/build-app.sh
+        # Dev build: the app mirrors its log over UDP to the a2s container (python listener, /a2s/omega-tv/udp.log).
+        run: OMEGA_NO_SIGN=1 OMEGA_DEV_LOG=192.168.55.78:5555 scripts/build-app.sh
       - name: Rename
         run: cp app/OmegaTube/bin/Release/tizen60/*.tpk OmegaTube-tv.tpk
       - uses: softprops/action-gh-release@v2

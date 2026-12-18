@@ -341,6 +341,7 @@ namespace OmegaTube
 
         private void HandleKey(Window.KeyEventArgs e)
         {
+            NativeCore.Log("keyprobe " + e.Key.KeyPressedName + " " + e.Key.State + " t=" + Environment.TickCount);   // TV branch only
             if (e.Key.State != Key.StateType.Down || stack.Count == 0 || splash != null)
             {
                 return;
