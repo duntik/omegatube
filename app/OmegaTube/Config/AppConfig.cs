@@ -124,6 +124,7 @@ namespace OmegaTube.Config
         public string Language = "en";   // InnerTube hl
         public string Region = "US";     // InnerTube gl
         public bool CheckUpdates = true;
+        public bool SearchHistory = true; // the search screen keeps the recent searches (Data.LocalStore)
         public bool SponsorBlockEnabled = true;
         public Dictionary<string, SkipMode> SkipModes = new Dictionary<string, SkipMode>();
 
@@ -262,6 +263,7 @@ namespace OmegaTube.Config
             Language = Json.Str(root, "language", Language);
             Region = Json.Str(root, "region", Region);
             CheckUpdates = Json.Bool(root, "checkUpdates", CheckUpdates);
+            SearchHistory = Json.Bool(root, "searchHistory", SearchHistory);
             object sb = Json.Obj(root, "sponsorBlock");
             if (sb != null)
             {
@@ -324,6 +326,7 @@ namespace OmegaTube.Config
                 ["language"] = Language,
                 ["region"] = Region,
                 ["checkUpdates"] = CheckUpdates,
+                ["searchHistory"] = SearchHistory,
                 ["homeRows"] = rows,
                 ["sponsorBlock"] = new Dictionary<string, object> { ["enabled"] = SponsorBlockEnabled, ["categories"] = cats },
                 ["player"] = new Dictionary<string, object>

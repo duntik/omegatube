@@ -744,6 +744,16 @@ namespace OmegaTube.Ui
                              App.Config.KeyboardLayout2 = ids[(i + d + ids.Count) % ids.Count];
                              KeyLayouts.Invalidate();
                          }));
+            l.Add(Toggle(T("Search history"), T("Remembers your searches on this TV to offer them again"),
+                         () => App.Config.SearchHistory, v => App.Config.SearchHistory = v));
+            l.Add(new Row
+            {
+                Title = T("Clear search history"),
+                Hint = T("Removes the recent searches kept on this TV"),
+                Activate = () => App.Confirm(T("Clear your search history?"),
+                                             () => UiGuard.Run("SettingsScreen.ClearSearches", LocalStore.ClearSearches),
+                                             null, T("Clear"), T("Cancel")),
+            });
             l.Add(Toggle(T("Updates"), T("Report a new version at startup"),
                          () => App.Config.CheckUpdates, v => App.Config.CheckUpdates = v));
         }

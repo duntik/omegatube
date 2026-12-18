@@ -17,7 +17,8 @@ namespace OmegaTube.Ui
         public Action<int> Pressed;    // an action key, by its index in the host's actions
 
         private const int CharRows = 4, ActionRow = 4;
-        private const uint HoldMs = 450, RepeatMs = 100;   // a tap of OK lasts 60 to 120 ms
+        public const uint HoldMs = 450;   // a tap of OK lasts 60 to 120 ms
+        private const uint RepeatMs = 100;
 
         private readonly int width, keyW, keyH, gap;
         private readonly float radius;
