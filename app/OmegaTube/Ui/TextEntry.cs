@@ -11,9 +11,11 @@ namespace OmegaTube.Ui
     // removes the view when Done is called.
     public class TextEntry : View
     {
-        private enum KeyAction { Page, Space, Delete, Cancel, Send }
-        private const int CharRows = 4, ActionRow = 4, ActionKeys = 5;
+        private enum KeyAction { Page, Lang, Space, Delete, Cancel, Send }
+        private const int CharRows = 4, ActionRow = 4, MaxActions = 6;
         private const int KeyW = 104, KeyH = 76, KeyGap = 10;
+        // Same width for every layout: 10 keys of KeyW, or 12 narrower ones.
+        private const int KbW = 10 * (KeyW + KeyGap) - KeyGap;
         private const int PanelW = 1240, BoxW = PanelW - 120, BoxLines = 5;
         private static float BoxSize => Theme.BodySize + 4;
 
@@ -23,6 +25,9 @@ namespace OmegaTube.Ui
         private readonly TextLabel box;
         private readonly TextLabel counter;
         private readonly List<List<TextLabel>> keys = new List<List<TextLabel>>();
+        // Keys of the action row, left to right; Lang is there only with two layouts.
+        private readonly List<KeyAction> actions = new List<KeyAction>();
+        private int kbX, kbY;
         private readonly string placeholder;
         private readonly int maxLength;
         private readonly string sendLabel;   // the confirm key ("Send" by default)
@@ -31,8 +36,8 @@ namespace OmegaTube.Ui
         private bool symbols;
         private bool busy;
 
-        private string[][] KeyLayout => symbols ? SearchScreen.Symbols
-                                   : Lang == "fr" ? SearchScreen.Azerty : Lang == "es" ? SearchScreen.QwertySpanish : SearchScreen.Qwerty;
+        private KeyLayouts.Layout KeyLayout => symbols ? KeyLayouts.Symbols : KeyLayouts.CurrentLayout;
+        private int RowKeys(int r) => r == ActionRow ? actions.Count : KeyLayout.Columns;
 
         public string Text => text;
 
@@ -71,24 +76,21 @@ namespace OmegaTube.Ui
             counter.Position = new Position(60 + BoxW - 300, 100 + boxH + 6);
             panel.Add(counter);
 
-            int kbX = (PanelW - (10 * (KeyW + KeyGap) - KeyGap)) / 2;
-            int kbY = 100 + boxH + 50;
+            kbX = (PanelW - KbW) / 2;
+            kbY = 100 + boxH + 50;
             for (int r = 0; r <= ActionRow; r++)
             {
                 var line = new List<TextLabel>();
-                int x = kbX;
-                int count = r == ActionRow ? ActionKeys : 10;
+                // Created for the widest case; LabelKeys sizes, places and hides them for the current layout.
+                int count = r == ActionRow ? MaxActions : KeyLayouts.MaxColumns;
                 for (int c = 0; c < count; c++)
                 {
-                    int w = r == ActionRow ? (10 * (KeyW + KeyGap) - KeyGap - (ActionKeys - 1) * KeyGap) / ActionKeys : KeyW;
-                    var key = Widgets.Label("", r == ActionRow ? Theme.BodySize : Theme.BodySize + 4, Theme.Text, w, KeyH);
+                    var key = Widgets.Label("", r == ActionRow ? Theme.BodySize : Theme.BodySize + 4, Theme.Text, KeyW, KeyH);
                     key.HorizontalAlignment = HorizontalAlignment.Center;
                     key.VerticalAlignment = VerticalAlignment.Center;
                     Widgets.Round(key, 10);
-                    key.Position = new Position(x, kbY + r * (KeyH + KeyGap));
                     panel.Add(key);
                     line.Add(key);
-                    x += w + KeyGap;
                 }
                 keys.Add(line);
             }
@@ -100,25 +102,62 @@ namespace OmegaTube.Ui
         public void SetBusy(bool value)
         {
             busy = value;
-            keys[ActionRow][(int)KeyAction.Send].Text = value ? T("Sending…") : sendLabel ?? T("Send");
+            keys[ActionRow][actions.IndexOf(KeyAction.Send)].Text = ActionLabel(KeyAction.Send);
         }
 
+        // Texts, sizes and positions of the keys for the current layout and page.
         private void LabelKeys()
         {
-            string[][] layout = KeyLayout;
+            KeyLayouts.Layout layout = KeyLayout;
+            int n = layout.Columns;
+            int w = KeyLayouts.KeyWidth(KbW, KeyGap, n);
             for (int r = 0; r < CharRows; r++)
             {
-                for (int c = 0; c < 10; c++)
-                {
-                    keys[r][c].Text = layout[r][c];
-                }
+                PlaceRow(keys[r], n, w, r, c => layout.Rows[r][c]);
             }
-            List<TextLabel> actions = keys[ActionRow];
-            actions[(int)KeyAction.Page].Text = symbols ? "abc" : "àç?#";
-            actions[(int)KeyAction.Space].Text = T("Space");
-            actions[(int)KeyAction.Delete].Text = "← " + T("Delete");
-            actions[(int)KeyAction.Cancel].Text = T("Cancel");
-            actions[(int)KeyAction.Send].Text = busy ? T("Sending…") : sendLabel ?? T("Send");
+            actions.Clear();
+            actions.Add(KeyAction.Page);
+            if (KeyLayouts.Layouts.Count > 1)
+            {
+                actions.Add(KeyAction.Lang);
+            }
+            actions.Add(KeyAction.Space);
+            actions.Add(KeyAction.Delete);
+            actions.Add(KeyAction.Cancel);
+            actions.Add(KeyAction.Send);
+            PlaceRow(keys[ActionRow], actions.Count, KeyLayouts.KeyWidth(KbW, KeyGap, actions.Count), ActionRow,
+                     c => ActionLabel(actions[c]));
+            col = Math.Min(col, RowKeys(row) - 1);
+        }
+
+        private void PlaceRow(List<TextLabel> line, int count, int width, int r, Func<int, string> label)
+        {
+            for (int c = 0; c < line.Count; c++)
+            {
+                TextLabel key = line[c];
+                if (c >= count)
+                {
+                    key.Hide();
+                    continue;
+                }
+                key.Text = label(c);
+                key.Size = new Size(width, KeyH);
+                key.Position = new Position(kbX + c * (width + KeyGap), kbY + r * (KeyH + KeyGap));
+                key.Show();
+            }
+        }
+
+        private string ActionLabel(KeyAction action)
+        {
+            switch (action)
+            {
+                case KeyAction.Page: return symbols ? KeyLayouts.CurrentLayout.Letters : "àç?#";
+                case KeyAction.Lang: return KeyLayouts.NextLayout.Short;   // names where the key leads
+                case KeyAction.Space: return T("Space");
+                case KeyAction.Delete: return "← " + T("Delete");
+                case KeyAction.Cancel: return T("Cancel");
+                default: return busy ? T("Sending…") : sendLabel ?? T("Send");
+            }
         }
 
         private void Refresh()
@@ -143,7 +182,7 @@ namespace OmegaTube.Ui
                 for (int c = 0; c < keys[r].Count; c++)
                 {
                     bool f = r == row && c == col;
-                    bool send = r == ActionRow && c == (int)KeyAction.Send;
+                    bool send = r == ActionRow && c == actions.IndexOf(KeyAction.Send);
                     keys[r][c].BackgroundColor = f ? Theme.Accent : send ? Theme.SurfaceHigh : Theme.Surface;
                 }
             }
@@ -160,7 +199,7 @@ namespace OmegaTube.Ui
                 case "Up":
                     if (row > 0)
                     {
-                        col = row == ActionRow ? Math.Min(9, col * 10 / ActionKeys) : col;
+                        col = row == ActionRow ? KeyLayouts.MapColumn(col, actions.Count, KeyLayout.Columns) : col;
                         row--;
                     }
                     break;
@@ -168,22 +207,22 @@ namespace OmegaTube.Ui
                     if (row < ActionRow)
                     {
                         row++;
-                        col = row == ActionRow ? Math.Min(ActionKeys - 1, col * ActionKeys / 10) : col;
+                        col = row == ActionRow ? KeyLayouts.MapColumn(col, KeyLayout.Columns, actions.Count) : col;
                     }
                     break;
                 case "Left":
                     col = Math.Max(0, col - 1);
                     break;
                 case "Right":
-                    col = Math.Min(keys[row].Count - 1, col + 1);
+                    col = Math.Min(RowKeys(row) - 1, col + 1);
                     break;
                 case "Return":
                     if (row == ActionRow)
                     {
-                        Press((KeyAction)col);
+                        Press(actions[col]);
                         return;
                     }
-                    Type(KeyLayout[row][col]);
+                    Type(KeyLayout.Rows[row][col]);
                     break;
                 case "XF86Back":
                 case "Escape":
@@ -214,6 +253,11 @@ namespace OmegaTube.Ui
             {
                 case KeyAction.Page:
                     symbols = !symbols;
+                    LabelKeys();
+                    break;
+                case KeyAction.Lang:
+                    symbols = false;
+                    KeyLayouts.Switch();
                     LabelKeys();
                     break;
                 case KeyAction.Space:

@@ -712,6 +712,37 @@ namespace OmegaTube.Ui
                              App.Config.Region = parts[1];
                              NativeCore.SetLocale(parts[0], parts[1]);
                          }));
+            l.Add(Choice(T("Keyboard layout"), T("Letters of the on-screen keyboard"),
+                         () => KeyLayouts.Active(App.Config)[0].Name,
+                         d =>
+                         {
+                             int n = KeyLayouts.All.Length;
+                             int i = Array.IndexOf(KeyLayouts.All, KeyLayouts.Active(App.Config)[0]);
+                             App.Config.KeyboardLayout = KeyLayouts.All[(i + d + n) % n].Id;
+                             KeyLayouts.Current = 0;
+                         }));
+            l.Add(Choice(T("Second keyboard layout"), T("Adds a key to switch between the two layouts"),
+                         () =>
+                         {
+                             List<KeyLayouts.Layout> active = KeyLayouts.Active(App.Config);
+                             return active.Count > 1 ? active[1].Name : T("None");
+                         },
+                         d =>
+                         {
+                             // "none", then every layout but the main one.
+                             List<KeyLayouts.Layout> active = KeyLayouts.Active(App.Config);
+                             var ids = new List<string> { "none" };
+                             foreach (KeyLayouts.Layout layout in KeyLayouts.All)
+                             {
+                                 if (layout != active[0])
+                                 {
+                                     ids.Add(layout.Id);
+                                 }
+                             }
+                             int i = active.Count > 1 ? ids.IndexOf(active[1].Id) : 0;
+                             App.Config.KeyboardLayout2 = ids[(i + d + ids.Count) % ids.Count];
+                             KeyLayouts.Current = 0;
+                         }));
             l.Add(Toggle(T("Updates"), T("Report a new version at startup"),
                          () => App.Config.CheckUpdates, v => App.Config.CheckUpdates = v));
         }

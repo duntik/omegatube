@@ -114,7 +114,9 @@ namespace OmegaTube.Config
     {
         public List<HomeRow> HomeRows = new List<HomeRow>();
         public PlayerOptions Player = new PlayerOptions();
-        public string UiLanguage = "en"; // app texts (I18n): en | fr | es
+        public string UiLanguage = "en"; // app texts (I18n): en | fr | es | cs | ru
+        public string KeyboardLayout = "";   // on-screen keyboard (Ui.KeyLayouts ids); "": the app language's
+        public string KeyboardLayout2 = "";  // second layout, with a switch key; "": automatic, "none": no second layout
         public string UiStyle = "omega"; // interface: omega (built in) | an installed plugin's id ("glorious": the former built-in, see Settings)
         public bool HeroPreview = true;  // homes with a hero: video preview behind the first home row after a short rest
         public bool CardPreview = true;  // overlay cards: animated preview inside the cards after a short rest
@@ -245,6 +247,8 @@ namespace OmegaTube.Config
                 UiLanguage = "en";
             }
             I18n.Lang = UiLanguage;
+            KeyboardLayout = Json.Str(root, "keyboardLayout", KeyboardLayout);
+            KeyboardLayout2 = Json.Str(root, "keyboardLayout2", KeyboardLayout2);
             // A plugin id is kept even when that plugin is missing: Theme.Apply falls back to Omega.
             UiStyle = Json.Str(root, "uiStyle", UiStyle);
             if (UiStyle.Length == 0 || UiStyle.Length > 100)
@@ -309,6 +313,8 @@ namespace OmegaTube.Config
             return new Dictionary<string, object>
             {
                 ["uiLanguage"] = UiLanguage,
+                ["keyboardLayout"] = KeyboardLayout,
+                ["keyboardLayout2"] = KeyboardLayout2,
                 ["uiStyle"] = UiStyle,
                 ["heroPreview"] = HeroPreview,
                 ["cardPreview"] = CardPreview,

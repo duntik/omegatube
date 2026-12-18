@@ -7,42 +7,16 @@ using static OmegaTube.I18n;
 
 namespace OmegaTube.Ui
 {
-    // On-screen keyboard in the app language's layout (QWERTY, AZERTY, Spanish QWERTY with ñ), with a second
-    // page of accents and symbols, + live suggestions + one row of results.
+    // On-screen keyboard in the user's layout (KeyLayouts.cs: QWERTY, AZERTY, Spanish QWERTY, Russian), with a
+    // key to switch to the second layout when there is one, a page of accents and symbols, + live suggestions
+    // + one row of results.
     public class SearchScreen : Screen
     {
-        // Four rows of ten characters per layout; the action row comes below.
-        internal static readonly string[][] Qwerty =
-        {
-            new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
-            new[] { "q", "w", "e", "r", "t", "y", "u", "i", "o", "p" },
-            new[] { "a", "s", "d", "f", "g", "h", "j", "k", "l", "'" },
-            new[] { "z", "x", "c", "v", "b", "n", "m", ",", ".", "-" },
-        };
-        internal static readonly string[][] Azerty =
-        {
-            new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
-            new[] { "a", "z", "e", "r", "t", "y", "u", "i", "o", "p" },
-            new[] { "q", "s", "d", "f", "g", "h", "j", "k", "l", "m" },
-            new[] { "w", "x", "c", "v", "b", "n", "é", "'", ".", "-" },
-        };
-        internal static readonly string[][] QwertySpanish =
-        {
-            new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
-            new[] { "q", "w", "e", "r", "t", "y", "u", "i", "o", "p" },
-            new[] { "a", "s", "d", "f", "g", "h", "j", "k", "l", "ñ" },
-            new[] { "z", "x", "c", "v", "b", "n", "m", ",", ".", "-" },
-        };
-        internal static readonly string[][] Symbols =
-        {
-            new[] { "à", "â", "ä", "á", "é", "è", "ê", "ë", "í", "î" },
-            new[] { "ï", "ó", "ô", "ö", "ú", "ù", "û", "ü", "ç", "ñ" },
-            new[] { "œ", "æ", "ß", "¿", "¡", "?", "!", "&", "#", "@" },
-            new[] { ":", ";", "/", "+", "=", "(", ")", "\"", "'", "_" },
-        };
-        private enum KeyAction { Page, Space, Delete, Clear, Search }
-        private const int CharRows = 4, ActionRow = 4, ActionKeys = 5;
+        private enum KeyAction { Page, Lang, Space, Delete, Clear, Search }
+        private const int CharRows = 4, ActionRow = 4, MaxActions = 6;
         private const int KeyW = 86, KeyH = 72, KeyGap = 8;
+        // The keyboard keeps this width whatever the layout: 10 keys of KeyW, or 12 narrower ones.
+        private const int KbW = 10 * (KeyW + KeyGap) - KeyGap;
         private const int KbX = 80, KbY = 190;
 
         private enum Zone { Keyboard, Suggestions, AddButton, Results }
@@ -50,6 +24,8 @@ namespace OmegaTube.Ui
         private readonly TextLabel queryLabel;
         private readonly TextLabel addButton;
         private readonly List<List<TextLabel>> keyLabels = new List<List<TextLabel>>();
+        // Keys of the action row, left to right; Lang is there only with two layouts.
+        private readonly List<KeyAction> actions = new List<KeyAction>();
         private readonly List<TextLabel> suggestionLabels = new List<TextLabel>();
         private readonly View resultsHost;
         private List<string> suggestions = new List<string>();
@@ -60,8 +36,8 @@ namespace OmegaTube.Ui
         private int suggestionIndex;
         private int suggestGeneration;
         private bool symbolPage;
-        private string[][] Layout => symbolPage ? Symbols
-                                   : Lang == "fr" ? Azerty : Lang == "es" ? QwertySpanish : Qwerty;
+        private KeyLayouts.Layout Layout => symbolPage ? KeyLayouts.Symbols : KeyLayouts.CurrentLayout;
+        private int RowKeys(int row) => row == ActionRow ? actions.Count : Layout.Columns;
 
         public SearchScreen(App app) : base(app)
         {
@@ -84,20 +60,16 @@ namespace OmegaTube.Ui
             for (int r = 0; r <= ActionRow; r++)
             {
                 var line = new List<TextLabel>();
-                int x = KbX;
-                int count = r == ActionRow ? ActionKeys : 10;
+                // Created for the widest case; LabelKeys sizes, places and hides them for the current layout.
+                int count = r == ActionRow ? MaxActions : KeyLayouts.MaxColumns;
                 for (int c = 0; c < count; c++)
                 {
-                    // The action row has 5 wide keys spanning the 10 columns.
-                    int w = r == ActionRow ? (10 * (KeyW + KeyGap) - KeyGap - (ActionKeys - 1) * KeyGap) / ActionKeys : KeyW;
-                    var key = Widgets.Label("", r == ActionRow ? Theme.BodySize + 1 : Theme.BodySize + 4, Theme.Text, w, KeyH);
+                    var key = Widgets.Label("", r == ActionRow ? Theme.BodySize + 1 : Theme.BodySize + 4, Theme.Text, KeyW, KeyH);
                     key.HorizontalAlignment = HorizontalAlignment.Center;
                     key.VerticalAlignment = VerticalAlignment.Center;
                     key.BackgroundColor = Theme.Surface;
-                    key.Position = new Position(x, KbY + r * (KeyH + KeyGap));
                     Root.Add(key);
                     line.Add(key);
-                    x += w + KeyGap;
                 }
                 keyLabels.Add(line);
             }
@@ -121,22 +93,67 @@ namespace OmegaTube.Ui
             UpdateFocus();
         }
 
+        // The user may have changed the layouts in Settings since the last visit.
+        public override void OnShow()
+        {
+            base.OnShow();
+            LabelKeys();
+            UpdateFocus();
+        }
+
+        // Texts, sizes and positions of the keys for the current layout and page.
         private void LabelKeys()
         {
-            string[][] layout = Layout;
+            KeyLayouts.Layout layout = Layout;
+            int n = layout.Columns;
+            int w = KeyLayouts.KeyWidth(KbW, KeyGap, n);
             for (int r = 0; r < CharRows; r++)
             {
-                for (int c = 0; c < 10; c++)
-                {
-                    keyLabels[r][c].Text = layout[r][c];
-                }
+                PlaceRow(keyLabels[r], n, w, r, c => layout.Rows[r][c]);
             }
-            List<TextLabel> actions = keyLabels[ActionRow];
-            actions[(int)KeyAction.Page].Text = symbolPage ? "abc" : "àç?#";
-            actions[(int)KeyAction.Space].Text = T("Space");
-            actions[(int)KeyAction.Delete].Text = "← " + T("Delete");
-            actions[(int)KeyAction.Clear].Text = T("Clear");
-            actions[(int)KeyAction.Search].Text = T("Search");
+            actions.Clear();
+            actions.Add(KeyAction.Page);
+            if (KeyLayouts.Layouts.Count > 1)
+            {
+                actions.Add(KeyAction.Lang);
+            }
+            actions.Add(KeyAction.Space);
+            actions.Add(KeyAction.Delete);
+            actions.Add(KeyAction.Clear);
+            actions.Add(KeyAction.Search);
+            PlaceRow(keyLabels[ActionRow], actions.Count, KeyLayouts.KeyWidth(KbW, KeyGap, actions.Count), ActionRow,
+                     c => ActionLabel(actions[c]));
+            keyCol = System.Math.Min(keyCol, RowKeys(keyRow) - 1);
+        }
+
+        private static void PlaceRow(List<TextLabel> row, int count, int width, int r, System.Func<int, string> text)
+        {
+            for (int c = 0; c < row.Count; c++)
+            {
+                TextLabel key = row[c];
+                if (c >= count)
+                {
+                    key.Hide();
+                    continue;
+                }
+                key.Text = text(c);
+                key.Size = new Size(width, KeyH);
+                key.Position = new Position(KbX + c * (width + KeyGap), KbY + r * (KeyH + KeyGap));
+                key.Show();
+            }
+        }
+
+        private string ActionLabel(KeyAction action)
+        {
+            switch (action)
+            {
+                case KeyAction.Page: return symbolPage ? KeyLayouts.CurrentLayout.Letters : "àç?#";
+                case KeyAction.Lang: return KeyLayouts.NextLayout.Short;   // names where the key leads
+                case KeyAction.Space: return T("Space");
+                case KeyAction.Delete: return "← " + T("Delete");
+                case KeyAction.Clear: return T("Clear");
+                default: return T("Search");
+            }
         }
 
         private int SuggestionCount => System.Math.Min(suggestions.Count, suggestionLabels.Count);
@@ -215,6 +232,8 @@ namespace OmegaTube.Ui
                     {
                         zone = Zone.Keyboard;
                         keyRow = ActionRow;
+                        // Results may have been reached from a suggestion, with keyCol on a wider character row.
+                        keyCol = System.Math.Min(keyCol, RowKeys(ActionRow) - 1);
                     }
                     else if (key == "Left")
                     {
@@ -248,8 +267,8 @@ namespace OmegaTube.Ui
                     }
                     else
                     {
-                        // From the action row, back onto the 10 columns under the wide key.
-                        keyCol = keyRow == ActionRow ? System.Math.Min(9, keyCol * 10 / ActionKeys) : keyCol;
+                        // From the action row, back onto the character columns under the wide key.
+                        keyCol = keyRow == ActionRow ? KeyLayouts.MapColumn(keyCol, actions.Count, Layout.Columns) : keyCol;
                         keyRow--;
                     }
                     break;
@@ -264,8 +283,8 @@ namespace OmegaTube.Ui
                     else
                     {
                         keyRow++;
-                        // Map the 10 columns onto the wide keys of the action row.
-                        keyCol = keyRow == ActionRow ? System.Math.Min(ActionKeys - 1, keyCol * ActionKeys / 10) : keyCol;
+                        // Map the character columns onto the wide keys of the action row.
+                        keyCol = keyRow == ActionRow ? KeyLayouts.MapColumn(keyCol, Layout.Columns, actions.Count) : keyCol;
                     }
                     break;
                 case "Left":
@@ -276,7 +295,7 @@ namespace OmegaTube.Ui
                     keyCol--;
                     break;
                 case "Right":
-                    if (keyCol == keyLabels[keyRow].Count - 1)
+                    if (keyCol >= RowKeys(keyRow) - 1)
                     {
                         if (SuggestionCount > 0)
                         {
@@ -292,11 +311,11 @@ namespace OmegaTube.Ui
                 case "Return":
                     if (keyRow == ActionRow)
                     {
-                        PressAction((KeyAction)keyCol);
+                        PressAction(actions[keyCol]);
                     }
                     else
                     {
-                        query += Layout[keyRow][keyCol];
+                        query += Layout.Rows[keyRow][keyCol];
                         UiGuard.Fire("SearchScreen.RefreshSuggestions", RefreshSuggestions);
                     }
                     break;
@@ -313,6 +332,11 @@ namespace OmegaTube.Ui
             {
                 case KeyAction.Page:
                     symbolPage = !symbolPage;
+                    LabelKeys();
+                    return;
+                case KeyAction.Lang:
+                    symbolPage = false;
+                    KeyLayouts.Switch();
                     LabelKeys();
                     return;
                 case KeyAction.Space:
